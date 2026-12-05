@@ -22,7 +22,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: zomboid
-          image: indifferentbroccoli/projectzomboid-server-docker:v1.2.0
+          image: indifferentbroccoli/projectzomboid-server-docker:v1.3.0
           env:
             - name: PUID
               value: "1000"

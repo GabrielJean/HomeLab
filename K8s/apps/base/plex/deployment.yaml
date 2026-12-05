@@ -26,7 +26,7 @@ spec:
       dnsPolicy: ClusterFirstWithHostNet
       containers:
         - name: plex
-          image: linuxserver/plex:1.43.5
+          image: linuxserver/plex:1.43.6
           env:
             - name: PUID
               value: "950"
