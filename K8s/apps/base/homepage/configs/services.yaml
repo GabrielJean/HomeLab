@@ -114,6 +114,11 @@
         icon: gitea.png
         description: Self-hosted Git service
         siteMonitor: https://gitea.talos-1.gwebs.ca
+    - Windmill:
+        href: https://windmill.talos-1.gwebs.ca
+        icon: windmill.png
+        description: Python scripts, workflows, and automation
+        siteMonitor: https://windmill.talos-1.gwebs.ca
     - Stirling-PDF:
         href: https://pdf.talos-1.gwebs.ca
         icon: stirling-pdf.png

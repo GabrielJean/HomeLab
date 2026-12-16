@@ -18,5 +18,6 @@ resources:
   - ../base/plexapps
   - ../base/stirling-pdf
   - ../base/stockbot
+  - ../base/windmill
   - ../base/zomboid
   - ../base/satisfactory

@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: windmill
+  labels:
+    app.kubernetes.io/name: windmill
+    app.kubernetes.io/part-of: homelab-apps
+    # Windmill workers run nsjail in privileged mode to isolate script jobs
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged
