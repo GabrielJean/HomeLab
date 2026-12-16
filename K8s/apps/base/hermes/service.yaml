@@ -9,7 +9,7 @@ spec:
   ports:
     - name: http-webapp
       port: 9120
-      targetPort: 9120
+      targetPort: http-webapp
     - name: http-gateway
       port: 8642
       targetPort: 8642

@@ -1,0 +1,8 @@
+webapp:
+  enabled: true
+  host: 127.0.0.1
+  port: 9120
+  public_url: https://hermes.talos-1.gwebs.ca
+dashboard:
+  # Hermes automatically trusts the same-pod loopback proxy.
+  trusted_proxies: []

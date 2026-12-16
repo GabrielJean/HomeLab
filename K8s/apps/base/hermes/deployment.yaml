@@ -16,6 +16,8 @@ spec:
     metadata:
       labels:
         app: hermes
+      annotations:
+        kubectl.kubernetes.io/default-container: hermes
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -53,6 +55,8 @@ spec:
               value: "1000"
             - name: HERMES_HOME
               value: "/opt/data"
+            - name: HERMES_MANAGED_DIR
+              value: "/etc/hermes-managed"
             - name: AZURE_FOUNDRY_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -64,8 +68,6 @@ spec:
                   name: hermes-secrets
                   key: AZURE_OPENAI_ENDPOINT
           ports:
-            - containerPort: 9120
-              name: http-webapp
             - containerPort: 8642
               name: http-gateway
           startupProbe:
@@ -104,10 +106,54 @@ spec:
             - name: bootstrap
               mountPath: /etc/hermes-bootstrap
               readOnly: true
+            - name: managed
+              mountPath: /etc/hermes-managed
+              readOnly: true
+        - name: pwa-proxy
+          image: nginxinc/nginx-unprivileged:1.28-alpine
+          ports:
+            - containerPort: 9080
+              name: http-webapp
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: http-webapp
+              httpHeaders:
+                - name: Host
+                  value: hermes.talos-1.gwebs.ca
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: pwa-proxy
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+            - name: pwa-assets
+              mountPath: /usr/share/nginx/html/pwa
+              readOnly: true
       volumes:
         - name: bootstrap
           configMap:
             name: hermes-bootstrap
+        - name: managed
+          configMap:
+            name: hermes-managed
+        - name: pwa-proxy
+          configMap:
+            name: hermes-pwa-proxy
+        - name: pwa-assets
+          configMap:
+            name: hermes-pwa-assets
         - name: data
           persistentVolumeClaim:
             claimName: hermes-webapp-data
