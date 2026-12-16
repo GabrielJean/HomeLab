@@ -10,7 +10,7 @@ systemExtensions:
   - siderolabs/nvidia-container-toolkit-lts
 features:
   backupConfiguration:
-    interval: 1h
+    interval: 24h
 patches:
   - name: allow-controlplane-workloads
     file: patches/allow-controlplane.yaml

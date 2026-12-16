@@ -8,7 +8,7 @@ systemExtensions:
   - siderolabs/qemu-guest-agent
 features:
   backupConfiguration:
-    interval: 1h
+    interval: 24h
 patches:
   - name: allow-controlplane-workloads
     file: patches/allow-controlplane.yaml

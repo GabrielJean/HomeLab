@@ -155,12 +155,18 @@ Both [`k8s-talos-1.yaml`](clusters/k8s-talos-1.yaml) and [`k8s-talos-2.yaml`](cl
 ```yaml
 features:
   backupConfiguration:
-    interval: 1h  # Automatically snapshots etcd every hour
+    interval: 24h # Automatically snapshots etcd once per day
 ```
 
 When you run `omnictl cluster template sync -f ...`, Omni immediately triggers an initial backup and schedules recurring snapshots according to this interval.
 
-### 2. Check Backup Records
+### 2. Enforce Object Storage Retention
+
+Omni never deletes completed S3 backup objects. Configure an object-storage lifecycle rule on the bucket (or its Omni etcd backup prefix) to expire objects after 30 days. This retains 30 daily recovery points per cluster while preventing unbounded storage growth.
+
+Do not grant the Omni backup credentials delete permission: the lifecycle rule performs expiration independently.
+
+### 3. Check Backup Records
 ```bash
 # List all etcd backups for a cluster:
 omnictl get etcdbackup --selector omni.sidero.dev/cluster=k8s-talos-1

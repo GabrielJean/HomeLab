@@ -76,7 +76,7 @@ flowchart LR
 ### Phase 1: Home 1 Cluster Bootstrap (`k8s-talos-1`) — COMPLETE
 - [x] **VM Provisioning**: Booted `talos-1` on Proxmox `pve-1` and registered via SideroLink.
 - [x] **Cluster Template Sync**: Applied [`Omni/clusters/k8s-talos-1.yaml`](Omni/clusters/k8s-talos-1.yaml) with single-node scheduling and Flannel native NetworkPolicies.
-- [x] **Automated etcd Backups**: Scheduled hourly S3 backups via Omni backup controller.
+- [x] **Automated etcd Backups**: Scheduled daily S3 backups via Omni backup controller; a 30-day object-storage lifecycle rule is required to expire old snapshots.
 - [x] **Inter-Site Networking**: Configured site-to-site static routes via Tailscale router (`192.168.10.7`).
 - [x] **Flux CD Bootstrap**: Deployed Flux CD toolkit reconciling from `clusters/k8s-talos-1`.
 - [x] **Ingress & Gateway API**: Deployed Traefik with Gateway API CRDs and `traefik-gateway` listening on `hostPort: 80/443`.
@@ -88,7 +88,7 @@ flowchart LR
 
 ### Phase 2: Home 2 Cluster Bootstrap (`k8s-talos-2`) — COMPLETE
 - [x] **VM Provisioning**: Booted `talos-2` on Proxmox `pve-2` and registered via SideroLink.
-- [x] **Cluster Template Sync**: Applied [`Omni/clusters/k8s-talos-2.yaml`](Omni/clusters/k8s-talos-2.yaml) with single-node scheduling, Flannel NetworkPolicies, and hourly etcd S3 backups.
+- [x] **Cluster Template Sync**: Applied [`Omni/clusters/k8s-talos-2.yaml`](Omni/clusters/k8s-talos-2.yaml) with single-node scheduling, Flannel NetworkPolicies, and daily etcd S3 backups; a 30-day object-storage lifecycle rule is required to expire old snapshots.
 - [x] **Structured Authentication**: Synchronized `KubeAuthenticationConfig` patch to `k8s-talos-2` control plane.
 - [x] **Control Plane RBAC**: Applied `ClusterRoleBinding/apiserver-kubelet-admin` on `k8s-talos-2`.
 - [x] **Bootstrap Flux CD**: Run `kubectl apply -k K8s/clusters/k8s-talos-2` to install Flux controllers on `k8s-talos-2`.
