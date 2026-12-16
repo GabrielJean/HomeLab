@@ -7,9 +7,9 @@ metadata:
     app.kubernetes.io/name: hermes
 spec:
   ports:
-    - name: http-dashboard
-      port: 9119
-      targetPort: 9119
+    - name: http-webapp
+      port: 9120
+      targetPort: 9120
     - name: http-gateway
       port: 8642
       targetPort: 8642

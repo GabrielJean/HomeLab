@@ -17,46 +17,21 @@ spec:
       labels:
         app: hermes
     spec:
+      automountServiceAccountToken: false
       securityContext:
         fsGroup: 1000
       containers:
         - name: hermes
-          image: nousresearch/hermes-agent:latest
+          image: nousresearch/hermes-agent:v1.0.5
           command:
-            - /bin/bash
-            - -c
+            - /bin/sh
+            - -ec
             - |
-              if [ -n "$AZURE_OPENAI_ENDPOINT" ]; then
-                echo "[Hermes Init] Configuring Azure Foundry endpoint: $AZURE_OPENAI_ENDPOINT"
-                hermes config set model.provider azure-foundry || true
-                hermes config set model.base_url "$AZURE_OPENAI_ENDPOINT" || true
-                hermes config set model.default "${HERMES_MODEL:-gpt-5.6-terra}" || true
-                # Register aliases for easy switching via /model <alias>
-                hermes config set model_aliases.terra.model "gpt-5.6-terra" || true
-                hermes config set model_aliases.terra.provider "azure-foundry" || true
-                hermes config set model_aliases.sol.model "gpt-5.6-sol" || true
-                hermes config set model_aliases.sol.provider "azure-foundry" || true
-                hermes config set model_aliases.luna.model "gpt-5.6-luna" || true
-                hermes config set model_aliases.luna.provider "azure-foundry" || true
-              fi
-              if [ -n "$AZURE_OPENAI_API_KEY" ]; then
-                echo "[Hermes Init] Configuring Azure Foundry API key"
-                hermes config set AZURE_OPENAI_API_KEY "$AZURE_OPENAI_API_KEY" || true
+              if [ ! -e /opt/data/config.yaml ]; then
+                install -m 0640 /etc/hermes-bootstrap/config.yaml /opt/data/config.yaml
               fi
               exec /opt/hermes/docker/entrypoint-dispatch.sh gateway run
           env:
-            - name: HERMES_DASHBOARD
-              value: "1"
-            - name: HERMES_DASHBOARD_HOST
-              value: "0.0.0.0"
-            - name: HERMES_DASHBOARD_PORT
-              value: "9119"
-            - name: HERMES_DASHBOARD_BASIC_AUTH_USERNAME
-              value: "admin"
-            - name: HERMES_DASHBOARD_BASIC_AUTH_PASSWORD
-              value: "admin"
-            - name: HERMES_DASHBOARD_BASIC_AUTH_SECRET
-              value: "hermes-default-session-secret-change-me"
             - name: API_SERVER_ENABLED
               value: "true"
             - name: API_SERVER_HOST
@@ -69,23 +44,19 @@ spec:
               value: "1000"
             - name: HERMES_HOME
               value: "/opt/data"
-            - name: HERMES_MODEL
-              value: "gpt-5.6-terra"
-            - name: AZURE_OPENAI_API_KEY
+            - name: AZURE_FOUNDRY_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: hermes-secrets
                   key: AZURE_OPENAI_API_KEY
-                  optional: true
-            - name: AZURE_OPENAI_ENDPOINT
+            - name: AZURE_FOUNDRY_BASE_URL
               valueFrom:
                 secretKeyRef:
                   name: hermes-secrets
                   key: AZURE_OPENAI_ENDPOINT
-                  optional: true
           ports:
-            - containerPort: 9119
-              name: http-dashboard
+            - containerPort: 9120
+              name: http-webapp
             - containerPort: 8642
               name: http-gateway
           startupProbe:
@@ -121,7 +92,13 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /opt/data
+            - name: bootstrap
+              mountPath: /etc/hermes-bootstrap
+              readOnly: true
       volumes:
+        - name: bootstrap
+          configMap:
+            name: hermes-bootstrap
         - name: data
           persistentVolumeClaim:
-            claimName: hermes-data
+            claimName: hermes-webapp-data

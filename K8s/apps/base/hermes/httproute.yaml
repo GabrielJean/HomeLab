@@ -9,8 +9,9 @@ spec:
   parentRefs:
     - name: traefik-gateway
       namespace: traefik
+      sectionName: websecure
   hostnames:
-    - "hermes.${CLUSTER_DOMAIN:=talos-1}.gwebs.ca"
+    - "hermes.talos-1.gwebs.ca"
   rules:
     - matches:
         - path:
@@ -18,5 +19,5 @@ spec:
             value: /
       backendRefs:
         - name: hermes
-          port: 9119
+          port: 9120
 

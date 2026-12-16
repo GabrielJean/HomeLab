@@ -1,0 +1,13 @@
+webapp:
+  enabled: true
+  host: 0.0.0.0
+  port: 9120
+  public_url: https://hermes.talos-1.gwebs.ca
+dashboard:
+  # Traefik pod IPs change. Only Traefik can reach 9120 (see networkpolicy.yaml).
+  trusted_proxies:
+    - 10.244.0.0/24
+model:
+  provider: azure-foundry
+  default: gpt-6.2-sol
+  api_mode: codex_responses
