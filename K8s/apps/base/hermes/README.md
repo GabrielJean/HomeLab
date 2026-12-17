@@ -61,7 +61,8 @@ Microsoft. This sign-in is independent of the providers below.
   `AZURE_FOUNDRY_BASE_URL`. Use an HTTPS OpenAI v1 endpoint such as
   `https://<resource>.openai.azure.com/openai/v1`. Select **Azure AI
   Foundry** and enter the exact **deployment name** from the matching Foundry
-  resource. The initial default is `gpt-6.2-sol`. The model catalog
+  resource. The initial default is `gpt-6.2-sol`, and `gpt-6.1-terra` is
+  also available through the same endpoint and key. The model catalog
   also includes models that are not deployed there.
   See the [Microsoft Foundry provider guide](https://hermesagent.com/docs/guides/azure-foundry).
 

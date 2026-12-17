@@ -8,6 +8,11 @@ dashboard:
   trusted_proxies:
     - 10.244.0.0/24
   sessions: gateway
+providers:
+  azure-foundry:
+    models:
+      - gpt-6.2-sol
+      - gpt-6.1-terra
 mcp_servers:
   github:
     url: https://api.githubcopilot.com/mcp/
