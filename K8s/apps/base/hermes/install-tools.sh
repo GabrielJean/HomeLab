@@ -5,6 +5,8 @@ set -euo pipefail
 AZURE_CLI_VERSION=2.94.1
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 KUBECTL_VERSION=v1.37.1
+# renovate: datasource=github-releases depName=int128/kubelogin
+KUBELOGIN_VERSION=v1.36.5
 # renovate: datasource=github-releases depName=helm/helm
 HELM_VERSION=v4.3.3
 # renovate: datasource=github-releases depName=fluxcd/flux2
@@ -51,7 +53,7 @@ SOURCE
 apt-get -o Acquire::Retries=3 update
 apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
   ansible-core "azure-cli=${AZURE_CLI_VERSION}-1~bookworm" docker-compose \
-  gh jq python3-passlib shellcheck yamllint
+  gh jq python3-passlib shellcheck unzip yamllint
 rm -rf /var/lib/apt/lists/*
 
 scratch=$(mktemp -d)
@@ -61,6 +63,10 @@ cd "$scratch"
 kubectl_url="https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/$arch/kubectl"
 download "$kubectl_url" -o kubectl
 verify "$(download "$kubectl_url.sha256")" kubectl
+
+kubelogin_archive="kubelogin_linux_$arch.zip"
+github_asset int128/kubelogin "$KUBELOGIN_VERSION" "$kubelogin_archive"
+unzip -p "$kubelogin_archive" kubelogin > kubectl-oidc_login
 
 helm_archive="helm-$HELM_VERSION-linux-$arch.tar.gz"
 download "https://get.helm.sh/$helm_archive" -o "$helm_archive"
@@ -74,6 +80,6 @@ tar -xzf "$flux_archive" flux
 github_asset mikefarah/yq "$YQ_VERSION" "yq_linux_$arch"
 github_asset siderolabs/omni "$OMNI_VERSION" "omnictl-linux-$arch"
 
-install -m 0755 kubectl "linux-$arch/helm" flux /usr/local/bin/
+install -m 0755 kubectl kubectl-oidc_login "linux-$arch/helm" flux /usr/local/bin/
 install -m 0755 "yq_linux_$arch" /usr/local/bin/yq
 install -m 0755 "omnictl-linux-$arch" /usr/local/bin/omnictl

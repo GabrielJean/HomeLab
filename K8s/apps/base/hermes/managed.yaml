@@ -4,9 +4,10 @@ webapp:
   port: 9120
   public_url: https://hermes.talos-1.gwebs.ca
 dashboard:
-  # The ingress policy allows only Traefik pods to reach the Webapp.
+  # Only Traefik pods can reach the browser ports.
   trusted_proxies:
     - 10.244.0.0/24
+  sessions: gateway
 mcp_servers:
   github:
     url: https://api.githubcopilot.com/mcp/

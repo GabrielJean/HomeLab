@@ -16,6 +16,24 @@ spec:
     - matches:
         - path:
             type: PathPrefix
+            value: /admin
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: X-Forwarded-Prefix
+                value: /admin
+      backendRefs:
+        - name: hermes
+          port: 9119
+    - matches:
+        - path:
+            type: PathPrefix
             value: /
       backendRefs:
         - name: hermes

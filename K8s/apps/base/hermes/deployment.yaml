@@ -35,6 +35,10 @@ spec:
               fi
               exec /opt/hermes/docker/entrypoint-dispatch.sh gateway run
           env:
+            - name: HERMES_DASHBOARD
+              value: "1"
+            - name: HERMES_DASHBOARD_PUBLIC_URL
+              value: "https://hermes.talos-1.gwebs.ca/admin"
             - name: HERMES_DASHBOARD_OIDC_ISSUER
               value: "https://login.microsoftonline.com/10b7061b-f2d0-4778-8cae-2666faf4af25/v2.0"
             - name: HERMES_DASHBOARD_OIDC_CLIENT_ID
@@ -75,6 +79,8 @@ spec:
                   name: hermes-secrets
                   key: AZURE_OPENAI_ENDPOINT
           ports:
+            - containerPort: 9119
+              name: http-admin
             - containerPort: 9120
               name: http-webapp
             - containerPort: 8642

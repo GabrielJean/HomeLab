@@ -7,6 +7,9 @@ metadata:
     app.kubernetes.io/name: hermes
 spec:
   ports:
+    - name: http-admin
+      port: 9119
+      targetPort: http-admin
     - name: http-webapp
       port: 9120
       targetPort: http-webapp

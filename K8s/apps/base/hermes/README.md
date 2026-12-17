@@ -6,6 +6,8 @@ that can reach the cluster's Traefik gateway. This is the
 not the old Hermes dashboard. Traefik terminates HTTPS and forwards Webapp
 traffic directly to Hermes on port 9120. The OpenAI-compatible Hermes API
 stays cluster-internal on port 8642 with a generated key.
+The [legacy admin dashboard](https://hermes.talos-1.gwebs.ca/admin/) runs
+alongside the Webapp on port 9119, behind the same HTTPS gateway.
 
 ## What Flux manages
 
@@ -33,9 +35,13 @@ Hermes uses the same tenant and application registration as Headlamp
 the confidential client's secret from Key Vault (`k8s-app-secret`).
 No Nous account is needed.
 
-In Entra, add `https://hermes.talos-1.gwebs.ca/auth/callback` as a
-**Web** redirect URI on that app registration. Leave the existing Headlamp
-callbacks in place. Check the shared Enterprise Application's assignments:
+In Entra, add the following **Web** redirect URIs on that app registration,
+leaving the existing Headlamp callbacks in place:
+
+- `https://hermes.talos-1.gwebs.ca/auth/callback` for the Webapp
+- `https://hermes.talos-1.gwebs.ca/admin/auth/callback` for the admin dashboard
+
+Check the shared Enterprise Application's assignments:
 every identity the app admits can control the Hermes workspace. Verify the
 user assignments needed by Headlamp before changing the shared app's access.
 
@@ -65,7 +71,8 @@ composer. Azure usage is billed by Azure separately from ChatGPT Plus.
 ## Run HomeLab tools from Hermes
 
 The gateway container uses [install-tools.sh](install-tools.sh) at startup to
-add Azure CLI, GitHub CLI, kubectl/Kustomize, Helm, Flux, omnictl, jq, yq,
+add Azure CLI, GitHub CLI, kubectl/Kustomize with the `oidc-login` plugin,
+Helm, Flux, omnictl, jq, yq,
 Ansible, Docker Compose, ShellCheck, and yamllint to the official Hermes
 image's existing Git, SSH, Python, and Node tooling. There's no worker or
 custom image to build. The install runs before the gateway drops to its
@@ -86,6 +93,11 @@ added. Use GitHub MCP for authenticated GitHub actions. Compose is available
 for offline configuration validation, not for running a Docker daemon.
 The terminal shares the gateway container; it is not a sandbox for untrusted
 code.
+
+For an OIDC kubeconfig you supply separately, `kubectl oidc-login --help`
+checks that the plugin is installed without contacting the cluster. A live
+request still requires Entra sign-in and the identity's Kubernetes RBAC
+permissions.
 
 ## Optional: connect GitHub MCP
 

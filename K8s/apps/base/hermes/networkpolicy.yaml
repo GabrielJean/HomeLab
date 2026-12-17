@@ -19,6 +19,8 @@ spec:
               app.kubernetes.io/name: traefik
       ports:
         - protocol: TCP
+          port: 9119
+        - protocol: TCP
           port: 9120
     # Preserve the existing internal API. Hermes generates its API key on first boot.
     - ports:
