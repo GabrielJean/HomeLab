@@ -1,8 +1,28 @@
 webapp:
   enabled: true
-  host: 127.0.0.1
+  host: 0.0.0.0
   port: 9120
   public_url: https://hermes.talos-1.gwebs.ca
 dashboard:
-  # Hermes automatically trusts the same-pod loopback proxy.
-  trusted_proxies: []
+  # The ingress policy allows only Traefik pods to reach the Webapp.
+  trusted_proxies:
+    - 10.244.0.0/24
+mcp_servers:
+  github:
+    url: https://api.githubcopilot.com/mcp/
+    # Flux turns $$ into a literal $, then Hermes resolves the environment variable.
+    headers:
+      Authorization: "Bearer $${GITHUB_MCP_TOKEN}"
+    trust: untrusted
+    tools:
+      include:
+        - get_file_contents
+        - list_branches
+        - list_commits
+        - list_pull_requests
+        - pull_request_read
+        - create_branch
+        - push_files
+        - create_pull_request
+      resources: false
+      prompts: false

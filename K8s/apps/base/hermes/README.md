@@ -4,24 +4,12 @@ Open [Hermes Webapp](https://hermes.talos-1.gwebs.ca) from a computer or phone
 that can reach the cluster's Traefik gateway. This is the
 [Desktop workspace in a browser](https://hermesagent.com/docs/user-guide/desktop#opening-the-webapp-from-another-machine),
 not the old Hermes dashboard. Traefik terminates HTTPS and forwards Webapp
-traffic to an in-pod proxy, which adds PWA metadata and forwards traffic to
-Hermes on loopback port 9120. The OpenAI-compatible Hermes API stays
-cluster-internal on port 8642 with a generated key.
-
-## Install on a phone or desktop
-
-- **iPhone/iPad:** Open the Webapp in Safari and choose **Share → Add to Home Screen**.
-- **Android or desktop:** In Chrome or Edge, open the Webapp and choose
-  **Install app** or **Add to Home screen** from the browser menu.
-
-The installed app opens in its own window and still uses Microsoft sign-in.
-It needs a network connection to the cluster; it does not cache chats or
-credentials for offline use. The icons in `pwa/` are resized from the
-[upstream Hermes Desktop icon](https://github.com/NousResearch/hermes-agent/blob/v1.0.5/apps/desktop/assets/icon.png).
+traffic directly to Hermes on port 9120. The OpenAI-compatible Hermes API
+stays cluster-internal on port 8642 with a generated key.
 
 ## What Flux manages
 
-Git contains the HTTPS route, Webapp and PWA settings, Entra client and issuer,
+Git contains the HTTPS route, Webapp settings, Entra client and issuer,
 Key Vault references, storage, image versions, and initial Azure model
 selection. Hermes reads the Webapp settings from a read-only managed config
 on every start, including with an existing PVC. The model selection remains
@@ -73,3 +61,51 @@ Microsoft. This sign-in is independent of the providers below.
 
 Once both are configured, select the provider and model in the Webapp
 composer. Azure usage is billed by Azure separately from ChatGPT Plus.
+
+## Run HomeLab tools from Hermes
+
+The gateway container uses [install-tools.sh](install-tools.sh) at startup to
+add Azure CLI, GitHub CLI, kubectl/Kustomize, Helm, Flux, omnictl, jq, yq,
+Ansible, Docker Compose, ShellCheck, and yamllint to the official Hermes
+image's existing Git, SSH, Python, and Node tooling. There's no worker or
+custom image to build. The install runs before the gateway drops to its
+unprivileged user. Debian and Microsoft packages use signed APT repositories;
+the standalone CLIs are versioned and checked against upstream SHA-256 digests.
+[Renovate](../../../../renovate.json) tracks those CLI versions. When upgrading
+the Talos 1 Kubernetes minor, update the kubectl constraint as well.
+
+The tools are installed in the container, not the PVC. A replacement
+container needs outbound package access and may take a few minutes to start.
+To persist a checkout, ask Hermes to clone the public HomeLab repository into
+`/opt/data/workspace/HomeLab` if it doesn't exist. It can then render
+`kubectl kustomize K8s/apps/k8s-talos-1` and validate Omni templates locally.
+
+Installing a CLI does not authorize it. No Kubernetes service-account token,
+admin kubeconfig, Azure CLI login, Git CLI credential, or Docker socket is
+added. Use GitHub MCP for authenticated GitHub actions. Compose is available
+for offline configuration validation, not for running a Docker daemon.
+The terminal shares the gateway container; it is not a sandbox for untrusted
+code.
+
+## Optional: connect GitHub MCP
+
+Create an expiring [fine-grained GitHub personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+for **GabrielJean/HomeLab only**. Grant **Contents: Read and write** to publish
+changes and **Pull requests: Read and write** to open PRs. In Key Vault
+`gjtaloskv`, save it under the existing name `hermes-worker-github-token`.
+Do not paste the value into chat or a dotenv file.
+
+External Secrets delivers it to the **Hermes gateway**, which authenticates
+to [GitHub's hosted MCP server](https://github.com/github/github-mcp-server).
+The token is not stored on the PVC. Hermes asks for approval
+before GitHub MCP calls in normal approval mode, and the config exposes
+branch, file, and PR tools, not merge tools. Keep the GitHub ruleset on
+`main`: neither the tool list nor the token restricts writes by branch.
+
+Ask Hermes to propose changes, then publish the intended files to a branch
+and open a PR via MCP after review. MCP publishes files through GitHub's API;
+it does not run `git push` or upload local commit history.
+
+After adding or rotating the token, wait for External Secrets to sync and
+restart the Hermes gateway Deployment. In a new chat, ask Hermes to list
+the open PRs for `GabrielJean/HomeLab` using GitHub MCP.

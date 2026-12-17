@@ -1,3 +1,0 @@
-# Flux excludes image files by default; Hermes mounts these as PWA assets.
-!/K8s/apps/base/hermes/pwa/icon-192.png
-!/K8s/apps/base/hermes/pwa/icon-512.png

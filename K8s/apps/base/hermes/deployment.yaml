@@ -29,6 +29,7 @@ spec:
             - /bin/sh
             - -ec
             - |
+              env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /etc/hermes-tooling/install-tools.sh
               if [ ! -e /opt/data/config.yaml ]; then
                 install -m 0640 /etc/hermes-bootstrap/config.yaml /opt/data/config.yaml
               fi
@@ -57,6 +58,12 @@ spec:
               value: "/opt/data"
             - name: HERMES_MANAGED_DIR
               value: "/etc/hermes-managed"
+            - name: GITHUB_MCP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-github-mcp
+                  key: token
+                  optional: true
             - name: AZURE_FOUNDRY_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -68,6 +75,8 @@ spec:
                   name: hermes-secrets
                   key: AZURE_OPENAI_ENDPOINT
           ports:
+            - containerPort: 9120
+              name: http-webapp
             - containerPort: 8642
               name: http-gateway
           startupProbe:
@@ -76,7 +85,8 @@ spec:
               port: http-gateway
             initialDelaySeconds: 10
             periodSeconds: 5
-            failureThreshold: 30
+            # Allow time for package installation on a fresh container.
+            failureThreshold: 54
           livenessProbe:
             httpGet:
               path: /health
@@ -87,8 +97,11 @@ spec:
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /health
-              port: http-gateway
+              path: /login
+              port: http-webapp
+              httpHeaders:
+                - name: Host
+                  value: hermes.talos-1.gwebs.ca
             initialDelaySeconds: 10
             periodSeconds: 10
             timeoutSeconds: 3
@@ -109,37 +122,8 @@ spec:
             - name: managed
               mountPath: /etc/hermes-managed
               readOnly: true
-        - name: pwa-proxy
-          image: nginxinc/nginx-unprivileged:1.28-alpine
-          ports:
-            - containerPort: 9080
-              name: http-webapp
-          readinessProbe:
-            httpGet:
-              path: /login
-              port: http-webapp
-              httpHeaders:
-                - name: Host
-                  value: hermes.talos-1.gwebs.ca
-          resources:
-            requests:
-              cpu: 10m
-              memory: 32Mi
-            limits:
-              memory: 128Mi
-          securityContext:
-            runAsNonRoot: true
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: ["ALL"]
-            seccompProfile:
-              type: RuntimeDefault
-          volumeMounts:
-            - name: pwa-proxy
-              mountPath: /etc/nginx/conf.d
-              readOnly: true
-            - name: pwa-assets
-              mountPath: /usr/share/nginx/html/pwa
+            - name: tooling
+              mountPath: /etc/hermes-tooling
               readOnly: true
       volumes:
         - name: bootstrap
@@ -148,12 +132,9 @@ spec:
         - name: managed
           configMap:
             name: hermes-managed
-        - name: pwa-proxy
+        - name: tooling
           configMap:
-            name: hermes-pwa-proxy
-        - name: pwa-assets
-          configMap:
-            name: hermes-pwa-assets
+            name: hermes-tooling
         - name: data
           persistentVolumeClaim:
             claimName: hermes-webapp-data

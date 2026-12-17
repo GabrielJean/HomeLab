@@ -19,13 +19,10 @@ configMapGenerator:
     namespace: hermes
     files:
       - config.yaml=managed.yaml
-  - name: hermes-pwa-proxy
+  - name: hermes-tooling
     namespace: hermes
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
-      - pwa/default.conf
-  - name: hermes-pwa-assets
-    namespace: hermes
-    files:
-      - pwa/manifest.webmanifest
-      - pwa/icon-192.png
-      - pwa/icon-512.png
+      - install-tools.sh
