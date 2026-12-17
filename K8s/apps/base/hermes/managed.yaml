@@ -8,11 +8,20 @@ dashboard:
   trusted_proxies:
     - 10.244.0.0/24
   sessions: gateway
+model:
+  provider: homelab-azure
 providers:
-  azure-foundry:
+  homelab-azure:
+    api: https://psc-ai-af.openai.azure.com/openai/v1
+    key_env: AZURE_FOUNDRY_API_KEY
+    api_mode: codex_responses
+    discover_models: false
     models:
       - gpt-6.2-sol
       - gpt-6.1-terra
+model_catalog:
+  excluded_providers:
+    - azure-foundry
 mcp_servers:
   github:
     url: https://api.githubcopilot.com/mcp/

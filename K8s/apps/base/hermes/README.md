@@ -58,12 +58,13 @@ Microsoft. This sign-in is independent of the providers below.
 - **Azure OpenAI via Microsoft Foundry:** External Secrets injects the existing
   Key Vault secrets `hermes-azure-foundry-api-key` and
   `hermes-azure-foundry-url` as `AZURE_FOUNDRY_API_KEY` and
-  `AZURE_FOUNDRY_BASE_URL`. Use an HTTPS OpenAI v1 endpoint such as
-  `https://<resource>.openai.azure.com/openai/v1`. Select **Azure AI
-  Foundry** and enter the exact **deployment name** from the matching Foundry
-  resource. The initial default is `gpt-6.2-sol`, and `gpt-6.1-terra` is
-  also available through the same endpoint and key. The model catalog
-  also includes models that are not deployed there.
+  `AZURE_FOUNDRY_BASE_URL`. The managed **homelab-azure** custom provider uses
+  the same Azure OpenAI v1 endpoint and key, with discovery disabled so its
+  picker lists only `gpt-6.2-sol` and `gpt-6.1-terra`. The default remains
+  `gpt-6.2-sol`. If the endpoint changes, update the managed provider URL too.
+  Existing chats pinned to the built-in Azure Foundry provider may need their
+  provider switched to **homelab-azure**; the original Azure credentials are
+  still available for those sessions.
   See the [Microsoft Foundry provider guide](https://hermesagent.com/docs/guides/azure-foundry).
 
 Once both are configured, select the provider and model in the Webapp
