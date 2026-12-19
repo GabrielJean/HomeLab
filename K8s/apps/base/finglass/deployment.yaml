@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: finglass
-          image: ghcr.io/gabrieljean/finglass:1.16.5
+          image: ghcr.io/gabrieljean/finglass:1.17.3
           env:
             - name: APP_ENV
               value: "production"
