@@ -14,7 +14,7 @@ FLUX_VERSION=v2.10.2
 # renovate: datasource=github-releases depName=mikefarah/yq
 YQ_VERSION=v4.55.1
 # renovate: datasource=github-releases depName=siderolabs/omni
-OMNI_VERSION=v1.15.0
+OMNI_VERSION=v1.15.1
 
 download() {
   curl --fail --silent --show-error --location --proto '=https' \
