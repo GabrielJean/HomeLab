@@ -41,11 +41,6 @@ spec:
       fullnameOverride: prometheus
       retention: 30d
       retentionSize: 8GB
-      extraConfigmapMounts:
-        - name: kubelet-ca
-          mountPath: /etc/kubelet-ca
-          configMap: kubelet-ca
-          readOnly: true
       persistentVolume:
         storageClass: local-path
         size: 12Gi
@@ -88,23 +83,38 @@ spec:
             regex: metrics
           - target_label: cluster
             replacement: "${CLUSTER_NAME}"
+      # Use the API server's authenticated proxy across kubelet certificate rotations.
       kubernetes-nodes:
         tls_config:
           insecure_skip_verify: false
-          ca_file: /etc/kubelet-ca/ca.crt
-          server_name: "${CLUSTER_DOMAIN}"
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+          server_name: kubernetes.default.svc
         relabel_configs:
+          - target_label: __address__
+            replacement: kubernetes.default.svc:443
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: __metrics_path__
+            replacement: /api/v1/nodes/$1/proxy/metrics
           - target_label: cluster
             replacement: "${CLUSTER_NAME}"
           - source_labels: [__meta_kubernetes_node_name]
             target_label: node
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: instance
       kubernetes-nodes-cadvisor:
         tls_config:
           insecure_skip_verify: false
-          ca_file: /etc/kubelet-ca/ca.crt
-          server_name: "${CLUSTER_DOMAIN}"
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+          server_name: kubernetes.default.svc
         relabel_configs:
+          - target_label: __address__
+            replacement: kubernetes.default.svc:443
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: __metrics_path__
+            replacement: /api/v1/nodes/$1/proxy/metrics/cadvisor
           - target_label: cluster
             replacement: "${CLUSTER_NAME}"
           - source_labels: [__meta_kubernetes_node_name]
             target_label: node
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: instance
