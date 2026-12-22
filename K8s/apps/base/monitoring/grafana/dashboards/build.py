@@ -1,137 +1,219 @@
-"""Run with Python 3 after editing to regenerate both Grafana dashboards."""
+"""Run python3 build.py to regenerate the four provisioned dashboards."""
 import json
 from pathlib import Path
 
-pod = 'namespace=~"$namespace",pod=~"$pod",pod!=""'
-container = pod + ',container=~"$container",container!="",container!="POD"'
-group = "sum by(namespace,pod)"
-legend = "{{namespace}} / {{pod}}"
+RATE = "[$__rate_interval]"
+LOAD = ("green", (0.75, "orange"), (0.9, "red"))
+FAULT = ("green", (1, "red"))
+READY = ("red", (1, "green"))
+BLUE, PURPLE = "light-blue", "purple"
 
 
-def metric(name, rate=False, labels=container):
-    expr = name + "{" + labels + "}"
-    if rate:
-        expr = "rate(" + expr + "[$__rate_interval])"
-    return group + "(" + expr + ")"
+def thresholds(scale):
+    base, *steps = scale
+    return dict(mode="absolute", steps=[dict(value=None, color=base)] +
+                [dict(value=v, color=c) for v, c in steps])
 
 
-cpu = metric("container_cpu_usage_seconds_total", True)
-mem = metric("container_memory_working_set_bytes")
-ready = metric("kube_pod_container_status_ready")
-count = ready.replace("sum by", "count by")
-restarts = metric("kube_pod_container_status_restarts_total")
-recent = group + "(increase(kube_pod_container_status_restarts_total{" + container + "}[1h]))"
-selected = " and on(namespace,pod) (" + count + ")"
-rx = metric("container_network_receive_bytes_total", True, pod + ',interface="eth0"') + selected
-tx = rx.replace("receive", "transmit")
+class Dashboard:
+    def __init__(self, home, kind):
+        self.home = home
+        self.uid = f"talos-{home}-{kind}"
+        self.ds = dict(type="prometheus", uid=f"home{home}")
+        self.panels, self.variables = [], []
+        self.x = self.y = 0
+        self.links = []
+        for n in (home, 3 - home):
+            for key, label in (("cluster", "Cluster"), ("apps", "Applications")):
+                uid = f"talos-{n}-{key}"
+                if uid != self.uid:
+                    self.links.append(dict(type="link", title=f"Talos-{n} · {label}",
+                                           url="/d/" + uid, keepTime=True))
 
+    def save(self, title):
+        assert self.x == 0
+        doc = dict(uid=self.uid, title=f"Talos-{self.home} · {title}", schemaVersion=39,
+                   tags=[f"talos-{self.home}", title.lower()], editable=False,
+                   time={"from": "now-3h", "to": "now"}, refresh="1m", graphTooltip=1,
+                   links=self.links, templating=dict(list=self.variables), panels=self.panels)
+        Path(__file__).with_name(self.uid + ".json").write_text(json.dumps(doc, indent=2) + "\n")
 
-def dashboard(home):
-    ds = dict(type="prometheus", uid=f"home{home}")
-    variables, panels = [], []
-    for name, selector in [
-        ("namespace", "kube_pod_container_info"),
-        ("pod", 'kube_pod_container_info{namespace=~"$namespace"}'),
-        ("container", "kube_pod_container_info{" + pod + "}"),
-    ]:
+    def variable(self, name, selector):
         q = f"label_values({selector}, {name})"
-        variables.append(dict(name=name, label=name.title(), type="query", datasource=ds,
-                              query=dict(query=q, refId="StandardVariableQuery"), definition=q,
-                              refresh=2, sort=1, multi=True, includeAll=True, allValue=".*",
-                              current=dict(text="All", value="$__all")))
+        self.variables.append(dict(name=name, label=name.title(), type="query", datasource=self.ds,
+                                   query=dict(query=q, refId="StandardVariableQuery"), definition=q,
+                                   refresh=2, sort=1, multi=True, includeAll=True, allValue=".*",
+                                   current=dict(text="All", value="$__all")))
 
-    def add(title, kind, pos, expr, unit="short", color="palette-classic", **options):
-        x, y, w, h = pos
-        field = dict(unit=unit, min=0, color=dict(mode=color))
+    def panel(self, title, kind, w, h, queries=(), unit="short", color=None, **options):
+        pos = dict(x=self.x, y=self.y, w=w, h=h)
+        self.x += w
+        if self.x == 24:
+            self.x = 0
+            self.y += h
+        p = dict(id=len(self.panels)+1, title=title, type=kind, gridPos=pos)
+        self.panels.append(p)
+        if kind == "row":
+            p.update(collapsed=False, panels=[])
+            return
+        field = dict(unit=unit, min=0, color=dict(mode="palette-classic"))
+        if isinstance(color, tuple):
+            field.update(color=dict(mode="thresholds"), thresholds=thresholds(color))
+        elif color:
+            field.update(color=dict(mode="fixed", fixedColor=color))
+        if unit == "percentunit":
+            field.update(max=1, decimals=1)
         if kind == "timeseries":
-            field["custom"] = dict(fillOpacity=12, lineWidth=2, showPoints="never", gradientMode="opacity")
-            options.update(legend=dict(displayMode="table", placement="bottom", calcs=["lastNotNull", "max"]),
+            field.update(custom=dict(fillOpacity=16, gradientMode="opacity", lineWidth=2,
+                                     showPoints="never", lineInterpolation="smooth"))
+            options.update(legend=dict(displayMode="table", placement="bottom",
+                                       calcs=["lastNotNull", "max"], showLegend=True),
                            tooltip=dict(mode="multi", sort="desc"))
-        if kind in ("stat", "bargauge"):
-            field["color"] = dict(mode="fixed", fixedColor=color)
+        else:
             options.update(reduceOptions=dict(calcs=["lastNotNull"], fields="", values=False))
-        instant = kind in ("table", "bargauge")
-        panel = dict(id=len(panels)+1, title=title, type=kind, datasource=ds,
-                     gridPos=dict(x=x,y=y,w=w,h=h), fieldConfig=dict(defaults=field, overrides=[]),
-                     targets=[dict(refId="A", expr=expr, legendFormat=legend, instant=instant,
-                                   range=not instant)], options=options)
-        panels.append(panel)
-        return panel
+        instant = kind in ("bargauge", "table") or options.get("graphMode") == "none"
+        p.update(datasource=self.ds, fieldConfig=dict(defaults=field, overrides=[]), options=options,
+                 targets=[dict(refId=chr(65+i), expr=q, legendFormat=legend, instant=instant,
+                               range=not instant, format="table" if kind == "table" else "time_series")
+                          for i, (legend, q) in enumerate(queries)])
+        return p
 
-    for n, (title, expr, unit, color) in enumerate([
-        ("Pods", "count(" + count + ")", "short", "blue"),
-        ("Containers ready", "sum(" + ready + ") / sum(" + count + ")", "percentunit", "green"),
-        ("Restarts · last hour", "round(sum(" + recent + "))", "short", "orange"),
-        ("CPU · cores", "sum(" + cpu + ")", "cores", "purple"),
-        ("Working memory", "sum(" + mem + ")", "bytes", "light-blue"),
-        ("Network · eth0", "sum(" + rx + ") + sum(" + tx + ")", "Bps", "yellow"),
-    ]):
-        card = add(title, "stat", (4*n,0,4,4), expr, unit, color, graphMode="area", textMode="value")
-        if n == 1:
-            card["fieldConfig"]["defaults"].update(color=dict(mode="thresholds"),
-                thresholds=dict(mode="absolute",steps=[dict(value=None,color="red"),dict(value=1,color="green")]))
+    def row(self, title):
+        self.panel(title, "row", 24, 1)
 
-    table = add("Pod inventory · current selection", "table", (0,4,24,10), "", showHeader=True, sortBy=[dict(displayName="Ready", desc=False)])
-    table["targets"] = []
-    rename = {"workload":"Namespace / pod"}
-    for ref, title, expr, unit in [
-        ("A","Ready",ready+" / "+count,"percentunit"), ("B","CPU",cpu,"cores"),
-        ("C","Memory",mem,"bytes"), ("D","Restarts",restarts,"short"),
-        ("E","Age","time() - max by(namespace,pod)(kube_pod_start_time{"+pod+"})"+selected,"s"),
-    ]:
-        # Keep just the shared key so Grafana can merge all instant query frames.
-        key = 'max by(workload)(label_join('+expr+', "workload", " / ", "namespace", "pod"))'
-        table["targets"].append(dict(refId=ref,expr=key,instant=True,range=False,format="table"))
-        rename["Value #"+ref] = title
-        props = [dict(id="unit",value=unit)]
-        if ref == "A":
-            props.extend([dict(id="min", value=0), dict(id="max", value=1),
-                          dict(id="custom.cellOptions", value=dict(type="color-background")),
-                          dict(id="thresholds", value=dict(mode="absolute", steps=[
-                              dict(color="red", value=None), dict(color="green", value=1)]))])
-        if ref in "BC":
-            props.append(dict(id="custom.cellOptions",value=dict(type="gauge",mode="gradient")))
-        table["fieldConfig"]["overrides"].append(dict(matcher=dict(id="byName",options=title),properties=props))
-    table["transformations"] = [dict(id="joinByField",options=dict(byField="workload",mode="outerTabular")),
-                                dict(id="filterFieldsByName",options=dict(include=dict(names=list(rename)))),
-                                dict(id="organize",options=dict(renameByName=rename))]
-    for i,(name,expr,unit,color) in enumerate([("CPU",cpu,"cores","purple"),("Memory",mem,"bytes","blue")]):
-        add(name+" · top 8 now","bargauge",(12*i,14,12,8),"topk(8,"+expr+")",unit,color,
-            orientation="horizontal",displayMode="gradient",showUnfilled=True)
-    for i,(name,expr,unit) in enumerate([
-        ("CPU usage · cores",cpu,"cores"), ("Memory · working set",mem,"bytes"),
-        ("Network in · eth0",rx,"Bps"), ("Network out · eth0",tx,"Bps"),
-        ("Disk reads",metric("container_fs_reads_bytes_total",True),"Bps"),
-        ("Disk writes",metric("container_fs_writes_bytes_total",True),"Bps"),
-        ("Containers not ready",count+" - "+ready,"short"), ("Restarts · rolling hour","round("+recent+")","short"),
-    ]):
-        chart = add(name,"timeseries",(12*(i%2),22+9*(i//2),12,9),expr,unit)
-        if i in (2,3):
-            chart["description"] = "Pod-level eth0 traffic. Container selection narrows the pods, not the traffic within each pod. Host-network pods can share counters."
-    # Match usage and limits per container before aggregating to a pod.
-    # Containers without limits are excluded from both sides of the ratio.
-    for index, (resource, usage, title) in enumerate([
-        ("cpu", 'rate(container_cpu_usage_seconds_total{' + container + '}[$__rate_interval])',
-         "CPU limit used"),
-        ("memory", 'container_memory_working_set_bytes{' + container + '}', "Memory limit used"),
-    ]):
-        labels = "namespace,pod,container"
-        limits = ("max by(" + labels + ")(kube_pod_container_resource_limits{"
-                  + container + ',resource="' + resource + '"}) > 0')
-        used = "sum by(" + labels + ")(" + usage + ")"
-        ratio = (group + "((" + used + ") and on(" + labels + ") (" + limits + ")) / "
-                 + group + "(" + limits + ")")
-        panel = add(title, "timeseries", (12*index,58,12,9), ratio, "percentunit")
-        panel["description"] = "Shows containers with a configured limit. Pods without limits have no series."
-        panel["fieldConfig"]["defaults"]["thresholds"] = dict(mode="absolute", steps=[
-            dict(color="green", value=None), dict(color="orange", value=0.8), dict(color="red", value=1)])
-        panel["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = dict(mode="line")
-    return dict(title=f"Home {home} · Pod monitor",uid=f"pods-home{home}",schemaVersion=39,
-                tags=["kubernetes","pods"],refresh="1m",time={"from":"now-3h","to":"now"},
-                templating=dict(list=variables),panels=panels,
-                links=[dict(type="link",title=title,url="/d/"+uid,keepTime=True) for title,uid in
-                       [("Both homes","two-homes"),(f"Home {3-home}",f"pods-home{3-home}")]])
+    def card(self, title, q, unit, color, spark=False):
+        return self.panel(title, "stat", 4, 4, [(title, q)], unit, color,
+                          graphMode="area" if spark else "none", textMode="value",
+                          colorMode="value", justifyMode="center")
+
+    def trend(self, title, unit, *queries, width=12):
+        return self.panel(title, "timeseries", width, 8, queries, unit)
+
+    def rank(self, title, q, unit, color, scope):
+        p = self.panel(title, "bargauge", 12, 9, [("{{"+scope+"}}", f"topk(8, {q})")],
+                       unit, color, orientation="horizontal", displayMode="basic",
+                       showUnfilled=True, namePlacement="left", valueMode="color")
+        url = f"/d/talos-{self.home}-apps?" + "${__url_time_range}&var-" + scope + "=${__field.labels." + scope + "}"
+        if scope == "pod":
+            url += "&var-namespace=${__field.labels.namespace}"
+        p["fieldConfig"]["defaults"]["links"] = [dict(title="Inspect "+scope, url=url, oneClick=True)]
 
 
-for site in (1,2):
-    Path(__file__).with_name(f"home{site}.json").write_text(json.dumps(dashboard(site), indent=2)+"\n")
+def cluster(home):
+    d = Dashboard(home, "cluster")
+    cpu = '1 - avg(rate(node_cpu_seconds_total{mode="idle"}' + RATE + '))'
+    mem = '1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)'
+    disk = '1 - node_filesystem_avail_bytes{mountpoint="/var"} / node_filesystem_size_bytes{mountpoint="/var"}'
+    ready = 'kube_node_status_condition{condition="Ready",status="true"}'
+    active = 'kube_pod_status_phase{phase=~"Running|Pending|Unknown"} == 1'
+    unready = 'sum((kube_pod_status_ready{condition="true"} == bool 0) and on(namespace,pod) (' + active + '))'
+    node = d.card("Node", ready, "short", READY)
+    node["fieldConfig"]["defaults"]["mappings"] = [dict(type="value", options={
+        "1": dict(text="Ready", color="green"), "0": dict(text="Not ready", color="red")})]
+    d.card("Pods not ready", unready, "short", FAULT)
+    d.card("Targets down", "sum(up == bool 0)", "short", FAULT)
+    d.card("CPU busy", cpu, "percentunit", LOAD, True)
+    d.card("Memory used", mem, "percentunit", LOAD, True)
+    d.card("Disk used · /var", disk, "percentunit", LOAD, True)
+    d.row("Host capacity")
+    d.trend("CPU and memory", "percentunit", ("CPU busy", cpu), ("Memory used", mem))
+    d.trend("Storage · /var", "bytes", ("Available", 'node_filesystem_avail_bytes{mountpoint="/var"}'),
+            ("Capacity", 'node_filesystem_size_bytes{mountpoint="/var"}'))
+    d.row("Top namespaces   /   Select a bar to inspect applications")
+    d.rank("CPU · cores", 'sum by(namespace)(rate(container_cpu_usage_seconds_total{container!="",container!="POD"}'
+           + RATE + '))', "cores", BLUE, "namespace")
+    d.rank("Working memory", 'sum by(namespace)(container_memory_working_set_bytes{container!="",container!="POD"})',
+           "bytes", PURPLE, "namespace")
+    d.row("Traffic and disk activity")
+    d.trend("Network · eth0", "Bps", *[(label, 'rate(node_network_'+key+'_bytes_total{device="eth0"}'+RATE+')')
+                                     for label, key in [("Received", "receive"), ("Sent", "transmit")]])
+    d.trend("Disk throughput · sda", "Bps", *[(label, 'rate(node_disk_'+key+'_bytes_total{device="sda"}'+RATE+')')
+                                            for label, key in [("Read", "read"), ("Write", "written")]])
+    d.row("Kubernetes and monitoring")
+    d.trend("Pod phases", "short", ("{{phase}}", 'sum by(phase)(kube_pod_status_phase)'))
+    d.trend("Node pressure · 1 means active", "short",
+            ("{{condition}}", 'kube_node_status_condition{condition=~".*Pressure",status="true"}'))
+    d.panel("Scrape success · selected time range", "bargauge", 12, 8,
+            [("{{job}}", 'avg by(job)(avg_over_time(up[$__range]))')], "percentunit",
+            ("red", (0.95, "orange"), (0.999, "green")), orientation="horizontal", displayMode="basic")
+    d.trend("Scrape duration", "s", ("{{job}}", "max by(job)(scrape_duration_seconds)"))
+    d.save("Cluster")
+
+
+def applications(home):
+    d = Dashboard(home, "apps")
+    ns = 'namespace=~"$namespace"'
+    pod = ns + ',pod=~"$pod",pod!=""'
+    sel = pod + ',container=~"$container",container!="",container!="POD"'
+    d.variable("namespace", "kube_pod_info")
+    d.variable("pod", "kube_pod_info{" + ns + "}")
+    d.variable("container", "kube_pod_container_status_ready{" + pod + "}")
+
+    def bypod(expr):
+        return "sum by(namespace,pod)(" + expr + ")"
+
+    active = 'kube_pod_status_phase{' + pod + ',phase=~"Running|Pending|Unknown"} == 1'
+    status = 'kube_pod_container_status_ready{' + sel + '} and on(namespace,pod) (' + active + ')'
+    count = 'count by(namespace,pod)(' + status + ')'
+    ready = bypod(status) + ' / ' + count
+    cpu = bypod('rate(container_cpu_usage_seconds_total{' + sel + '}' + RATE + ')')
+    mem = bypod('container_memory_working_set_bytes{' + sel + '}')
+    restarts = bypod('increase(kube_pod_container_status_restarts_total{' + sel + '}[1h])')
+    selected = ' and on(namespace,pod) (' + count + ')'
+    d.card("Active pods", 'count(' + count + ')', "short", BLUE)
+    d.card("Containers ready", 'avg(' + status + ')', "percentunit", READY)
+    d.card("Restarts · 1h", 'round(sum(' + restarts + '))', "short", FAULT)
+    d.card("CPU · cores", 'sum(' + cpu + ')', "cores", BLUE, True)
+    d.card("Working memory", 'sum(' + mem + ')', "bytes", PURPLE, True)
+    d.card("Pods pending", 'sum(kube_pod_status_phase{' + pod + ',phase="Pending"}' + selected + ')',
+           "short", FAULT)
+    d.row("Top pods   /   Select a bar to focus on a pod")
+    d.rank("CPU · cores", cpu, "cores", BLUE, "pod")
+    d.rank("Working memory", mem, "bytes", PURPLE, "pod")
+    d.row("Pod health   /   Active pods only")
+    columns = [("Ready", ready, "percentunit"), ("CPU", cpu + selected, "cores"),
+               ("Memory", mem + selected, "bytes"), ("Restarts · 1h", "round(" + restarts + ")" + selected, "short"),
+               ("Age", "(time() - max by(namespace,pod)(kube_pod_start_time{" + pod + "}))" + selected, "s")]
+    queries = [("", 'max by(workload)(label_join(' + q + ', "workload", " / ", "namespace", "pod"))')
+               for _, q, _ in columns]
+    table = d.panel("Inventory · least ready first", "table", 24, 10, queries, showHeader=True,
+                    sortBy=[dict(displayName="Ready", desc=False)])
+    rename = {"workload": "Namespace / pod"}
+    for target, (name, _, unit) in zip(table["targets"], columns):
+        rename["Value #" + target["refId"]] = name
+        props = dict(unit=unit, **{"custom.width": 145})
+        if name == "Ready":
+            props.update(thresholds=thresholds(READY), color=dict(mode="thresholds"),
+                         **{"custom.cellOptions": dict(type="color-text")})
+        table["fieldConfig"]["overrides"].append(dict(matcher=dict(id="byName", options=name),
+            properties=[dict(id=k, value=v) for k, v in props.items()]))
+    table["transformations"] = [dict(id="joinByField", options=dict(byField="workload", mode="outerTabular")),
+                                dict(id="organize", options=dict(renameByName=rename,
+                                     excludeByName={"Time": True, **{f"Time {i}": True for i in range(1, 6)}}))]
+    d.row("Resource budgets   /   Totals for the current selection")
+    for resource, unit, usage in [("cpu", "cores", cpu), ("memory", "bytes", mem)]:
+        lines = [("Usage", "sum(" + usage + ")")]
+        for kind in ("requests", "limits"):
+            metric = 'kube_pod_container_resource_' + kind + '{' + sel + ',resource="' + resource + '"}'
+            lines.append((kind.title(), "sum(" + metric + selected + ")"))
+        panel = d.trend("CPU · cores" if resource == "cpu" else "Working memory", unit, *lines)
+        panel["description"] = "Requests and limits sum configured values only. Containers without a limit have no cap."
+    d.row("Stability and traffic")
+    d.trend("Container restarts · rolling hour", "short", ("Restarts", "round(sum(" + restarts + "))"))
+    d.trend("Pod network · eth0 across all containers", "Bps",
+            *[(label, "sum(" + bypod('rate(container_network_' + key + '_bytes_total{' + pod +
+                                     ',interface="eth0"}' + RATE + ')') + selected + ')')
+              for label, key in [("Received", "receive"), ("Sent", "transmit")]])
+    d.row("Workload failures")
+    d.trend("Pods by phase", "short",
+            ("{{phase}}", "sum by(phase)(kube_pod_status_phase{" + pod + "})" ))
+    d.trend("Container state", "short", *[
+        (state.title(), "sum(kube_pod_container_status_" + state + "{" + sel + "})")
+        for state in ("running", "waiting", "terminated")])
+    d.save("Applications")
+
+
+if __name__ == "__main__":
+    for n in (1, 2):
+        cluster(n)
+        applications(n)

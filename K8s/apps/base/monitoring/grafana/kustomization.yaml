@@ -5,10 +5,14 @@ resources:
   - grafana.yaml
 
 configMapGenerator:
-  - name: pod-dashboards
+  - name: talos-dashboards
     namespace: monitoring
     options:
       disableNameSuffixHash: true
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
-      - dashboards/home1.json
-      - dashboards/home2.json
+      - dashboards/talos-1-cluster.json
+      - dashboards/talos-1-apps.json
+      - dashboards/talos-2-cluster.json
+      - dashboards/talos-2-apps.json
