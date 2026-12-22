@@ -15,11 +15,6 @@ spec:
       target:
         kind: Deployment
         name: satisfactory
-    - paths:
-        - /spec/replicas
-      target:
-        kind: Deployment
-        name: zomboid
   dependsOn:
     - name: infra-configs
   sourceRef:
