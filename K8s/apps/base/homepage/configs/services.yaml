@@ -76,15 +76,18 @@
 
 - Monitoring:
     - Grafana:
-        href: https://grafana.docker-1.gwebs.ca
+        href: https://grafana.talos-1.gwebs.ca/d/two-homes
         icon: grafana.png
-        description: Metrics dashboards and visualization
-        siteMonitor: https://grafana.docker-1.gwebs.ca
-    - Prometheus:
-        href: https://prometheus.docker-1.gwebs.ca
+        description: Metrics overview for both homes
+        siteMonitor: https://grafana.talos-1.gwebs.ca/api/health
+    - Prometheus Home 1:
+        href: https://grafana.talos-1.gwebs.ca/d/pods-home1
         icon: prometheus.png
-        description: Metrics collection and alerting
-        siteMonitor: https://prometheus.docker-1.gwebs.ca
+        description: Home 1 pod metrics in Grafana
+    - Prometheus Home 2:
+        href: https://grafana.talos-1.gwebs.ca/d/pods-home2
+        icon: prometheus.png
+        description: Home 2 pod metrics in Grafana
     - Healthchecks:
         href: https://healthchecks.io/
         icon: healthchecks.png
