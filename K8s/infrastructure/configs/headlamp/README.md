@@ -367,6 +367,7 @@ sequenceDiagram
    - Configure the following **Redirect URIs**:
      - `https://headlamp.talos-1.gwebs.ca/oidc-callback`
      - `https://headlamp.talos-2.gwebs.ca/oidc-callback`
+     - `https://grafana.talos-1.gwebs.ca/login/azuread` (Grafana uses the same app and Key Vault secret)
    - Under **Implicit grant and hybrid flows**, enable **ID tokens (used for implicit and hybrid flows)**.
    - Click **Save**.
 

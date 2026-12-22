@@ -3,6 +3,8 @@ kind: Kustomization
 
 # Workloads activated on Home 1 (k8s-talos-1)
 resources:
+  - ../base/monitoring
+  - ../base/monitoring/k8s-talos-1
   # Multi-cluster shared apps
   - termix
   - ../base/homepage

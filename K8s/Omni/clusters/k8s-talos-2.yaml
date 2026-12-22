@@ -10,6 +10,8 @@ features:
   backupConfiguration:
     interval: 24h
 patches:
+  - name: image-gc
+    file: patches/image-gc.yaml
   - name: allow-controlplane-workloads
     file: patches/allow-controlplane.yaml
   - name: flannel-network-policies

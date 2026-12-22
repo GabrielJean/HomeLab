@@ -3,6 +3,8 @@ kind: Kustomization
 
 # Workloads specific to Home 2 cluster
 resources:
+  - ../base/monitoring
+  - ../base/monitoring/k8s-talos-2
   - termix
   - ../base/homepage
   - ../base/upsnap

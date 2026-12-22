@@ -1,0 +1,639 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-home2
+  namespace: monitoring
+  annotations:
+    # The operator replaces externalName with its generated proxy service.
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+    tailscale.com/tailnet-fqdn: prometheus-talos-2.tailf98a5.ts.net
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - port: 9090
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: grafana-community
+  namespace: monitoring
+spec:
+  interval: 12h
+  url: https://grafana-community.github.io/helm-charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  interval: 1h
+  releaseName: grafana
+  chart:
+    spec:
+      chart: grafana
+      version: "15.5.1"
+      sourceRef:
+        kind: HelmRepository
+        name: grafana-community
+  values:
+    persistence:
+      enabled: true
+      storageClassName: local-path
+      size: 2Gi
+    deploymentStrategy:
+      type: Recreate
+    envValueFrom:
+      GF_AUTH_AZUREAD_CLIENT_SECRET:
+        secretKeyRef:
+          name: grafana-oidc
+          key: client-secret
+    grafana.ini:
+      users:
+        auto_assign_org_role: Viewer
+      auth.azuread:
+        enabled: true
+        name: Microsoft Entra ID
+        allow_sign_up: true
+        auto_login: false
+        client_id: e1d55ddd-3453-4a91-9842-aa7d7dc620a3
+        allowed_organizations: 10b7061b-f2d0-4778-8cae-2666faf4af25
+        scopes: openid email profile offline_access
+        auth_url: https://login.microsoftonline.com/10b7061b-f2d0-4778-8cae-2666faf4af25/oauth2/v2.0/authorize
+        token_url: https://login.microsoftonline.com/10b7061b-f2d0-4778-8cae-2666faf4af25/oauth2/v2.0/token
+        use_pkce: true
+        allow_assign_grafana_admin: false
+        # Manage organization roles in Grafana so sign-in preserves local grants.
+        skip_org_role_sync: true
+      server:
+        root_url: https://grafana.talos-1.gwebs.ca
+      security:
+        cookie_secure: true
+    extraConfigmapMounts:
+      - name: pod-dashboards
+        configMap: pod-dashboards
+        mountPath: /var/lib/grafana/dashboards/pods
+        readOnly: true
+    dashboardProviders:
+      dashboardproviders.yaml:
+        apiVersion: 1
+        providers:
+          - name: default
+            orgId: 1
+            type: file
+            options:
+              path: /var/lib/grafana/dashboards/default
+          - name: pods
+            orgId: 1
+            type: file
+            updateIntervalSeconds: 30
+            options:
+              path: /var/lib/grafana/dashboards/pods
+    dashboards:
+      default:
+        homes:
+          json: |
+            {
+              "title": "Two homes",
+              "uid": "two-homes",
+              "schemaVersion": 39,
+              "refresh": "1m",
+              "time": {
+                "from": "now-6h",
+                "to": "now"
+              },
+              "panels": [
+                {
+                  "id": 1,
+                  "title": "Home 1 · Targets up",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home1"
+                  },
+                  "gridPos": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 12,
+                    "h": 7
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "percentunit"
+                    },
+                    "overrides": []
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(up) / count(up)",
+                      "legendFormat": "Targets up"
+                    }
+                  ]
+                },
+                {
+                  "id": 2,
+                  "title": "Home 2 · Targets up",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home2"
+                  },
+                  "gridPos": {
+                    "x": 12,
+                    "y": 0,
+                    "w": 12,
+                    "h": 7
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "percentunit"
+                    },
+                    "overrides": []
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(up) / count(up)",
+                      "legendFormat": "Targets up"
+                    }
+                  ]
+                },
+                {
+                  "id": 3,
+                  "title": "Home 1 · CPU busy",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home1"
+                  },
+                  "gridPos": {
+                    "x": 0,
+                    "y": 7,
+                    "w": 12,
+                    "h": 7
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "percentunit"
+                    },
+                    "overrides": []
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))",
+                      "legendFormat": "CPU busy"
+                    }
+                  ]
+                },
+                {
+                  "id": 4,
+                  "title": "Home 2 · CPU busy",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home2"
+                  },
+                  "gridPos": {
+                    "x": 12,
+                    "y": 7,
+                    "w": 12,
+                    "h": 7
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "percentunit"
+                    },
+                    "overrides": []
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))",
+                      "legendFormat": "CPU busy"
+                    }
+                  ]
+                },
+                {
+                  "id": 5,
+                  "title": "Home 1 · Memory used",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home1"
+                  },
+                  "gridPos": {
+                    "x": 0,
+                    "y": 14,
+                    "w": 12,
+                    "h": 7
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "percentunit"
+                    },
+                    "overrides": []
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes",
+                      "legendFormat": "Memory used"
+                    }
+                  ]
+                },
+                {
+                  "id": 6,
+                  "title": "Home 2 · Memory used",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home2"
+                  },
+                  "gridPos": {
+                    "x": 12,
+                    "y": 14,
+                    "w": 12,
+                    "h": 7
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "percentunit"
+                    },
+                    "overrides": []
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes",
+                      "legendFormat": "Memory used"
+                    }
+                  ]
+                },
+                {
+                  "id": 7,
+                  "title": "Home 1 · Running pods",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home1"
+                  },
+                  "gridPos": {
+                    "x": 0,
+                    "y": 21,
+                    "w": 12,
+                    "h": 7
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short"
+                    },
+                    "overrides": []
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(kube_pod_status_phase{phase=\"Running\"})",
+                      "legendFormat": "Running pods"
+                    }
+                  ]
+                },
+                {
+                  "id": 8,
+                  "title": "Home 2 · Running pods",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home2"
+                  },
+                  "gridPos": {
+                    "x": 12,
+                    "y": 21,
+                    "w": 12,
+                    "h": 7
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short"
+                    },
+                    "overrides": []
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(kube_pod_status_phase{phase=\"Running\"})",
+                      "legendFormat": "Running pods"
+                    }
+                  ]
+                },
+                {
+                  "id": 9,
+                  "title": "Home 1 · Free disk",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home1"
+                  },
+                  "gridPos": {
+                    "x": 0,
+                    "y": 28,
+                    "w": 12,
+                    "h": 7
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "bytes"
+                    },
+                    "overrides": []
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "max(node_filesystem_avail_bytes{mountpoint=\"/var\"})",
+                      "legendFormat": "Free disk"
+                    }
+                  ]
+                },
+                {
+                  "id": 10,
+                  "title": "Home 2 · Free disk",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home2"
+                  },
+                  "gridPos": {
+                    "x": 12,
+                    "y": 28,
+                    "w": 12,
+                    "h": 7
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "bytes"
+                    },
+                    "overrides": []
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "max(node_filesystem_avail_bytes{mountpoint=\"/var\"})",
+                      "legendFormat": "Free disk"
+                    }
+                  ]
+                },
+                {
+                  "id": 11,
+                  "title": "Home 1 · Pods not ready",
+                  "type": "stat",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home1"
+                  },
+                  "gridPos": {
+                    "x": 0,
+                    "y": 35,
+                    "w": 12,
+                    "h": 4
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "green",
+                            "value": null
+                          },
+                          {
+                            "color": "orange",
+                            "value": 1
+                          }
+                        ]
+                      }
+                    },
+                    "overrides": []
+                  },
+                  "options": {
+                    "colorMode": "background",
+                    "graphMode": "none",
+                    "reduceOptions": {
+                      "calcs": [
+                        "lastNotNull"
+                      ]
+                    }
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(kube_pod_status_ready{condition=\"true\"} == bool 0 and on(namespace,pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1))",
+                      "instant": true,
+                      "range": false
+                    }
+                  ]
+                },
+                {
+                  "id": 13,
+                  "title": "Home 1 · Container restarts · last hour",
+                  "type": "stat",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home1"
+                  },
+                  "gridPos": {
+                    "x": 0,
+                    "y": 39,
+                    "w": 12,
+                    "h": 4
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "green",
+                            "value": null
+                          },
+                          {
+                            "color": "orange",
+                            "value": 1
+                          }
+                        ]
+                      }
+                    },
+                    "overrides": []
+                  },
+                  "options": {
+                    "colorMode": "background",
+                    "graphMode": "none",
+                    "reduceOptions": {
+                      "calcs": [
+                        "lastNotNull"
+                      ]
+                    }
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "round(sum(increase(kube_pod_container_status_restarts_total[1h])))",
+                      "instant": true,
+                      "range": false
+                    }
+                  ]
+                },
+                {
+                  "id": 12,
+                  "title": "Home 2 · Pods not ready",
+                  "type": "stat",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home2"
+                  },
+                  "gridPos": {
+                    "x": 12,
+                    "y": 35,
+                    "w": 12,
+                    "h": 4
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "green",
+                            "value": null
+                          },
+                          {
+                            "color": "orange",
+                            "value": 1
+                          }
+                        ]
+                      }
+                    },
+                    "overrides": []
+                  },
+                  "options": {
+                    "colorMode": "background",
+                    "graphMode": "none",
+                    "reduceOptions": {
+                      "calcs": [
+                        "lastNotNull"
+                      ]
+                    }
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(kube_pod_status_ready{condition=\"true\"} == bool 0 and on(namespace,pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1))",
+                      "instant": true,
+                      "range": false
+                    }
+                  ]
+                },
+                {
+                  "id": 14,
+                  "title": "Home 2 · Container restarts · last hour",
+                  "type": "stat",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "home2"
+                  },
+                  "gridPos": {
+                    "x": 12,
+                    "y": 39,
+                    "w": 12,
+                    "h": 4
+                  },
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "green",
+                            "value": null
+                          },
+                          {
+                            "color": "orange",
+                            "value": 1
+                          }
+                        ]
+                      }
+                    },
+                    "overrides": []
+                  },
+                  "options": {
+                    "colorMode": "background",
+                    "graphMode": "none",
+                    "reduceOptions": {
+                      "calcs": [
+                        "lastNotNull"
+                      ]
+                    }
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "round(sum(increase(kube_pod_container_status_restarts_total[1h])))",
+                      "instant": true,
+                      "range": false
+                    }
+                  ]
+                }
+              ],
+              "links": [
+                {
+                  "type": "link",
+                  "title": "Home 1 pod monitor",
+                  "url": "/d/pods-home1",
+                  "keepTime": true
+                },
+                {
+                  "type": "link",
+                  "title": "Home 2 pod monitor",
+                  "url": "/d/pods-home2",
+                  "keepTime": true
+                }
+              ]
+            }
+    datasources:
+      datasources.yaml:
+        apiVersion: 1
+        datasources:
+          - name: Home 1
+            uid: home1
+            type: prometheus
+            access: proxy
+            url: http://prometheus.monitoring.svc:9090
+            isDefault: true
+            jsonData: {timeInterval: 60s}
+          - name: Home 2
+            uid: home2
+            type: prometheus
+            access: proxy
+            url: http://prometheus-home2.monitoring.svc.cluster.local:9090
+            jsonData: {timeInterval: 60s}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: websecure
+  hostnames: [grafana.talos-1.gwebs.ca]
+  rules:
+    - backendRefs:
+        - name: grafana
+          port: 80

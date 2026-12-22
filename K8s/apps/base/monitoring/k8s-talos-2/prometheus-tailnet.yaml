@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-tailnet
+  namespace: monitoring
+  annotations:
+    tailscale.com/hostname: prometheus-talos-2
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  loadBalancerClass: tailscale
+  selector:
+    app.kubernetes.io/component: server
+    app.kubernetes.io/instance: prometheus
+    app.kubernetes.io/name: prometheus
+  ports:
+    - name: http
+      port: 9090
