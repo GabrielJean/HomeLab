@@ -39,12 +39,12 @@
   "panels": [
     {
       "id": 1,
-      "title": "Node",
+      "title": "",
       "type": "stat",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 8,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -71,6 +71,7 @@
               }
             ]
           },
+          "displayName": "Node",
           "mappings": [
             {
               "type": "value",
@@ -91,9 +92,14 @@
       },
       "options": {
         "graphMode": "none",
-        "textMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -115,12 +121,12 @@
     },
     {
       "id": 2,
-      "title": "Pods not ready",
+      "title": "",
       "type": "stat",
       "gridPos": {
-        "x": 8,
+        "x": 4,
         "y": 0,
-        "w": 8,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -146,15 +152,21 @@
                 "color": "red"
               }
             ]
-          }
+          },
+          "displayName": "Unready pods"
         },
         "overrides": []
       },
       "options": {
         "graphMode": "none",
-        "textMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -167,7 +179,7 @@
         {
           "refId": "A",
           "expr": "sum((kube_pod_status_ready{condition=\"true\"} == bool 0) and on(namespace,pod) (kube_pod_status_phase{phase=~\"Running|Pending|Unknown\"} == 1))",
-          "legendFormat": "Pods not ready",
+          "legendFormat": "Unready pods",
           "instant": true,
           "range": false,
           "format": "time_series"
@@ -176,12 +188,12 @@
     },
     {
       "id": 3,
-      "title": "Targets down",
+      "title": "",
       "type": "stat",
       "gridPos": {
-        "x": 16,
+        "x": 8,
         "y": 0,
-        "w": 8,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -207,15 +219,21 @@
                 "color": "red"
               }
             ]
-          }
+          },
+          "displayName": "Targets down"
         },
         "overrides": []
       },
       "options": {
         "graphMode": "none",
-        "textMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -237,12 +255,12 @@
     },
     {
       "id": 4,
-      "title": "CPU busy",
+      "title": "",
       "type": "stat",
       "gridPos": {
-        "x": 0,
-        "y": 3,
-        "w": 8,
+        "x": 12,
+        "y": 0,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -273,16 +291,22 @@
               }
             ]
           },
+          "decimals": 1,
           "max": 1,
-          "decimals": 1
+          "displayName": "CPU busy"
         },
         "overrides": []
       },
       "options": {
         "graphMode": "area",
-        "textMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -304,12 +328,12 @@
     },
     {
       "id": 5,
-      "title": "Memory used",
+      "title": "",
       "type": "stat",
       "gridPos": {
-        "x": 8,
-        "y": 3,
-        "w": 8,
+        "x": 16,
+        "y": 0,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -340,16 +364,22 @@
               }
             ]
           },
+          "decimals": 1,
           "max": 1,
-          "decimals": 1
+          "displayName": "Memory used"
         },
         "overrides": []
       },
       "options": {
         "graphMode": "area",
-        "textMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -371,12 +401,12 @@
     },
     {
       "id": 6,
-      "title": "Disk used \u00b7 /var",
+      "title": "",
       "type": "stat",
       "gridPos": {
-        "x": 16,
-        "y": 3,
-        "w": 8,
+        "x": 20,
+        "y": 0,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -407,16 +437,22 @@
               }
             ]
           },
+          "decimals": 1,
           "max": 1,
-          "decimals": 1
+          "displayName": "Disk \u00b7 /var"
         },
         "overrides": []
       },
       "options": {
         "graphMode": "area",
-        "textMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -429,7 +465,7 @@
         {
           "refId": "A",
           "expr": "1 - node_filesystem_avail_bytes{mountpoint=\"/var\"} / node_filesystem_size_bytes{mountpoint=\"/var\"}",
-          "legendFormat": "Disk used \u00b7 /var",
+          "legendFormat": "Disk \u00b7 /var",
           "instant": false,
           "range": true,
           "format": "time_series"
@@ -442,7 +478,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 3,
         "w": 24,
         "h": 1
       },
@@ -455,9 +491,9 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 7,
+        "y": 4,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -470,17 +506,47 @@
           "color": {
             "mode": "palette-classic"
           },
-          "max": 1,
           "decimals": 1,
           "custom": {
             "fillOpacity": 16,
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU busy"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Memory used"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -518,13 +584,13 @@
     },
     {
       "id": 9,
-      "title": "Storage \u00b7 /var",
+      "title": "Free disk space \u00b7 /var",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 7,
+        "y": 4,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -542,7 +608,7 @@
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
         "overrides": []
@@ -570,14 +636,6 @@
           "instant": false,
           "range": true,
           "format": "time_series"
-        },
-        {
-          "refId": "B",
-          "expr": "node_filesystem_size_bytes{mountpoint=\"/var\"}",
-          "legendFormat": "Capacity",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
         }
       ]
     },
@@ -587,7 +645,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 11,
         "w": 24,
         "h": 1
       },
@@ -596,13 +654,13 @@
     },
     {
       "id": 11,
-      "title": "CPU \u00b7 cores",
+      "title": "CPU \u00b7 millicores",
       "type": "bargauge",
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 12,
         "w": 12,
-        "h": 9
+        "h": 10
       },
       "datasource": {
         "type": "prometheus",
@@ -610,12 +668,13 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "cores",
+          "unit": "suffix: mCPU",
           "min": 0,
           "color": {
             "mode": "fixed",
             "fixedColor": "light-blue"
           },
+          "decimals": 2,
           "links": [
             {
               "title": "Inspect namespace",
@@ -630,7 +689,12 @@
         "orientation": "horizontal",
         "displayMode": "basic",
         "showUnfilled": true,
-        "namePlacement": "left",
+        "namePlacement": "top",
+        "maxVizHeight": 42,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
         "valueMode": "color",
         "reduceOptions": {
           "calcs": [
@@ -643,7 +707,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(8, sum by(namespace)(rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\"}[$__rate_interval])))",
+          "expr": "topk(8, 1000 * sum by(namespace)(rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\"}[$__rate_interval])))",
           "legendFormat": "{{namespace}}",
           "instant": true,
           "range": false,
@@ -657,9 +721,9 @@
       "type": "bargauge",
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 12,
         "w": 12,
-        "h": 9
+        "h": 10
       },
       "datasource": {
         "type": "prometheus",
@@ -687,7 +751,12 @@
         "orientation": "horizontal",
         "displayMode": "basic",
         "showUnfilled": true,
-        "namePlacement": "left",
+        "namePlacement": "top",
+        "maxVizHeight": 42,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
         "valueMode": "color",
         "reduceOptions": {
           "calcs": [
@@ -714,7 +783,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 22,
         "w": 24,
         "h": 1
       },
@@ -723,13 +792,13 @@
     },
     {
       "id": 14,
-      "title": "Network \u00b7 eth0",
+      "title": "Host network \u00b7 eth0",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 23,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -747,10 +816,41 @@
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Received"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sent"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-orange"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -770,7 +870,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(node_network_receive_bytes_total{device=\"eth0\"}[$__rate_interval])",
+          "expr": "rate(container_network_receive_bytes_total{id=\"/\",interface=\"eth0\"}[$__rate_interval])",
           "legendFormat": "Received",
           "instant": false,
           "range": true,
@@ -778,7 +878,7 @@
         },
         {
           "refId": "B",
-          "expr": "rate(node_network_transmit_bytes_total{device=\"eth0\"}[$__rate_interval])",
+          "expr": "rate(container_network_transmit_bytes_total{id=\"/\",interface=\"eth0\"}[$__rate_interval])",
           "legendFormat": "Sent",
           "instant": false,
           "range": true,
@@ -792,9 +892,9 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 23,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -812,7 +912,7 @@
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
         "overrides": []
@@ -857,7 +957,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 30,
         "w": 24,
         "h": 1
       },
@@ -870,9 +970,9 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 31,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -890,7 +990,7 @@
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
         "overrides": []
@@ -927,9 +1027,9 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 35,
+        "y": 31,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -947,7 +1047,7 @@
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
         "overrides": []
@@ -984,9 +1084,9 @@
       "type": "bargauge",
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 38,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -1016,8 +1116,8 @@
               }
             ]
           },
-          "max": 1,
-          "decimals": 1
+          "decimals": 1,
+          "max": 1
         },
         "overrides": []
       },
@@ -1049,9 +1149,9 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 43,
+        "y": 38,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -1069,7 +1169,7 @@
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
         "overrides": []

@@ -59,6 +59,30 @@
         }
       },
       {
+        "name": "workload",
+        "label": "Workload",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "home2"
+        },
+        "query": {
+          "query": "query_result(group by(workload)(group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\".*\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\".*\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\".*\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))",
+          "refId": "StandardVariableQuery"
+        },
+        "definition": "query_result(group by(workload)(group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\".*\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\".*\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\".*\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))",
+        "regex": "/workload=\"([^\"]+)\"/",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
         "name": "pod",
         "label": "Pod",
         "type": "query",
@@ -67,10 +91,11 @@
           "uid": "home2"
         },
         "query": {
-          "query": "label_values(kube_pod_info{namespace=~\"$namespace\"}, pod)",
+          "query": "query_result(group by(pod)(group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))",
           "refId": "StandardVariableQuery"
         },
-        "definition": "label_values(kube_pod_info{namespace=~\"$namespace\"}, pod)",
+        "definition": "query_result(group by(pod)(group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))",
+        "regex": "/pod=\"([^\"]+)\"/",
         "refresh": 2,
         "sort": 1,
         "multi": true,
@@ -109,12 +134,12 @@
   "panels": [
     {
       "id": 1,
-      "title": "Active pods",
+      "title": "",
       "type": "stat",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 8,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -128,15 +153,21 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "light-blue"
-          }
+          },
+          "displayName": "Active pods"
         },
         "overrides": []
       },
       "options": {
         "graphMode": "none",
-        "textMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -148,7 +179,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "count(count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1)))",
+          "expr": "count(count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))",
           "legendFormat": "Active pods",
           "instant": true,
           "range": false,
@@ -158,12 +189,12 @@
     },
     {
       "id": 2,
-      "title": "Containers ready",
+      "title": "",
       "type": "stat",
       "gridPos": {
-        "x": 8,
+        "x": 4,
         "y": 0,
-        "w": 8,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -190,16 +221,22 @@
               }
             ]
           },
+          "decimals": 1,
           "max": 1,
-          "decimals": 1
+          "displayName": "Ready"
         },
         "overrides": []
       },
       "options": {
         "graphMode": "none",
-        "textMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -211,8 +248,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "avg(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))",
-          "legendFormat": "Containers ready",
+          "expr": "avg(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))",
+          "legendFormat": "Ready",
           "instant": true,
           "range": false,
           "format": "time_series"
@@ -221,12 +258,12 @@
     },
     {
       "id": 3,
-      "title": "Pods pending",
+      "title": "",
       "type": "stat",
       "gridPos": {
-        "x": 16,
+        "x": 8,
         "y": 0,
-        "w": 8,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -252,15 +289,21 @@
                 "color": "red"
               }
             ]
-          }
+          },
+          "displayName": "Pods pending"
         },
         "overrides": []
       },
       "options": {
         "graphMode": "none",
-        "textMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -272,7 +315,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=\"Pending\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))))",
+          "expr": "sum(kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=\"Pending\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))))",
           "legendFormat": "Pods pending",
           "instant": true,
           "range": false,
@@ -282,12 +325,12 @@
     },
     {
       "id": 4,
-      "title": "CPU \u00b7 cores",
+      "title": "",
       "type": "stat",
       "gridPos": {
-        "x": 0,
-        "y": 3,
-        "w": 8,
+        "x": 12,
+        "y": 0,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -296,20 +339,27 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "cores",
+          "unit": "suffix: mCPU",
           "min": 0,
           "color": {
             "mode": "fixed",
             "fixedColor": "light-blue"
-          }
+          },
+          "decimals": 2,
+          "displayName": "CPU"
         },
         "overrides": []
       },
       "options": {
-        "graphMode": "area",
-        "textMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -321,22 +371,22 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[$__rate_interval])))",
-          "legendFormat": "CPU \u00b7 cores",
-          "instant": false,
-          "range": true,
+          "expr": "sum(1000 * sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[$__rate_interval])) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))",
+          "legendFormat": "CPU",
+          "instant": true,
+          "range": false,
           "format": "time_series"
         }
       ]
     },
     {
       "id": 5,
-      "title": "Working memory",
+      "title": "",
       "type": "stat",
       "gridPos": {
-        "x": 8,
-        "y": 3,
-        "w": 8,
+        "x": 16,
+        "y": 0,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -350,15 +400,21 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "purple"
-          }
+          },
+          "displayName": "Memory"
         },
         "overrides": []
       },
       "options": {
-        "graphMode": "area",
-        "textMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -370,22 +426,22 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(sum by(namespace,pod)(container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}))",
-          "legendFormat": "Working memory",
-          "instant": false,
-          "range": true,
+          "expr": "sum(sum by(namespace,pod)(container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))",
+          "legendFormat": "Memory",
+          "instant": true,
+          "range": false,
           "format": "time_series"
         }
       ]
     },
     {
       "id": 6,
-      "title": "Restarts \u00b7 1h",
+      "title": "",
       "type": "stat",
       "gridPos": {
-        "x": 16,
-        "y": 3,
-        "w": 8,
+        "x": 20,
+        "y": 0,
+        "w": 4,
         "h": 3
       },
       "datasource": {
@@ -411,15 +467,21 @@
                 "color": "red"
               }
             ]
-          }
+          },
+          "displayName": "Restarts \u00b7 1h"
         },
         "overrides": []
       },
       "options": {
         "graphMode": "none",
-        "textMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
         "colorMode": "value",
         "justifyMode": "center",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -431,7 +493,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "round(sum(sum by(namespace,pod)(increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[1h]))))",
+          "expr": "round(sum(sum by(namespace,pod)(increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[1h])) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))",
           "legendFormat": "Restarts \u00b7 1h",
           "instant": true,
           "range": false,
@@ -441,11 +503,11 @@
     },
     {
       "id": 7,
-      "title": "Top pods   /   Select a bar to focus on a pod",
+      "title": "Top workloads   /   Select a bar to inspect replicas",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 3,
         "w": 24,
         "h": 1
       },
@@ -454,13 +516,13 @@
     },
     {
       "id": 8,
-      "title": "CPU \u00b7 cores",
+      "title": "CPU \u00b7 millicores",
       "type": "bargauge",
       "gridPos": {
         "x": 0,
-        "y": 7,
+        "y": 4,
         "w": 12,
-        "h": 9
+        "h": 10
       },
       "datasource": {
         "type": "prometheus",
@@ -468,16 +530,17 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "cores",
+          "unit": "suffix: mCPU",
           "min": 0,
           "color": {
             "mode": "fixed",
             "fixedColor": "light-blue"
           },
+          "decimals": 2,
           "links": [
             {
-              "title": "Inspect pod",
-              "url": "/d/talos-2-apps?${__url_time_range}&var-pod=${__field.labels.pod}&var-namespace=${__field.labels.namespace}",
+              "title": "Inspect workload",
+              "url": "/d/talos-2-apps?${__url_time_range}&var-workload=${__field.labels.workload}&var-namespace=${__field.labels.namespace}",
               "oneClick": true
             }
           ]
@@ -488,7 +551,12 @@
         "orientation": "horizontal",
         "displayMode": "basic",
         "showUnfilled": true,
-        "namePlacement": "left",
+        "namePlacement": "top",
+        "maxVizHeight": 42,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
         "valueMode": "color",
         "reduceOptions": {
           "calcs": [
@@ -501,8 +569,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(8, sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[$__rate_interval])))",
-          "legendFormat": "{{pod}}",
+          "expr": "topk(8, sum by(namespace,workload)((1000 * sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[$__rate_interval]))) * on(namespace,pod) group_left(workload) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))",
+          "legendFormat": "{{workload}}",
           "instant": true,
           "range": false,
           "format": "time_series"
@@ -515,9 +583,9 @@
       "type": "bargauge",
       "gridPos": {
         "x": 12,
-        "y": 7,
+        "y": 4,
         "w": 12,
-        "h": 9
+        "h": 10
       },
       "datasource": {
         "type": "prometheus",
@@ -533,8 +601,8 @@
           },
           "links": [
             {
-              "title": "Inspect pod",
-              "url": "/d/talos-2-apps?${__url_time_range}&var-pod=${__field.labels.pod}&var-namespace=${__field.labels.namespace}",
+              "title": "Inspect workload",
+              "url": "/d/talos-2-apps?${__url_time_range}&var-workload=${__field.labels.workload}&var-namespace=${__field.labels.namespace}",
               "oneClick": true
             }
           ]
@@ -545,7 +613,12 @@
         "orientation": "horizontal",
         "displayMode": "basic",
         "showUnfilled": true,
-        "namePlacement": "left",
+        "namePlacement": "top",
+        "maxVizHeight": 42,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
         "valueMode": "color",
         "reduceOptions": {
           "calcs": [
@@ -558,8 +631,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(8, sum by(namespace,pod)(container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}))",
-          "legendFormat": "{{pod}}",
+          "expr": "topk(8, sum by(namespace,workload)((sum by(namespace,pod)(container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"})) * on(namespace,pod) group_left(workload) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))",
+          "legendFormat": "{{workload}}",
           "instant": true,
           "range": false,
           "format": "time_series"
@@ -572,7 +645,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 14,
         "w": 24,
         "h": 1
       },
@@ -585,7 +658,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 17,
+        "y": 15,
         "w": 24,
         "h": 10
       },
@@ -599,6 +672,9 @@
           "min": 0,
           "color": {
             "mode": "palette-classic"
+          },
+          "custom": {
+            "filterable": true
           }
         },
         "overrides": [
@@ -654,11 +730,30 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "cores"
+                "value": "suffix: mCPU"
               },
               {
                 "id": "custom.width",
-                "value": 108
+                "value": 185
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 2
               }
             ]
           },
@@ -674,7 +769,22 @@
               },
               {
                 "id": "custom.width",
-                "value": 108
+                "value": 185
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
               }
             ]
           },
@@ -731,7 +841,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by(workload)(label_join(sum by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1)) / count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1)), \"workload\", \" / \", \"namespace\", \"pod\"))",
+          "expr": "max by(workload)(label_join(sum by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))) / count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))), \"workload\", \" / \", \"namespace\", \"pod\"))",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -739,7 +849,7 @@
         },
         {
           "refId": "B",
-          "expr": "max by(workload)(label_join(sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[$__rate_interval])) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))), \"workload\", \" / \", \"namespace\", \"pod\"))",
+          "expr": "max by(workload)(label_join(1000 * sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[$__rate_interval])) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))), \"workload\", \" / \", \"namespace\", \"pod\"))",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -747,7 +857,7 @@
         },
         {
           "refId": "C",
-          "expr": "max by(workload)(label_join(sum by(namespace,pod)(container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))), \"workload\", \" / \", \"namespace\", \"pod\"))",
+          "expr": "max by(workload)(label_join(sum by(namespace,pod)(container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))), \"workload\", \" / \", \"namespace\", \"pod\"))",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -755,7 +865,7 @@
         },
         {
           "refId": "D",
-          "expr": "max by(workload)(label_join(round(sum by(namespace,pod)(increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[1h]))) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))), \"workload\", \" / \", \"namespace\", \"pod\"))",
+          "expr": "max by(workload)(label_join(round(sum by(namespace,pod)(increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[1h]))) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))), \"workload\", \" / \", \"namespace\", \"pod\"))",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -763,13 +873,14 @@
         },
         {
           "refId": "E",
-          "expr": "max by(workload)(label_join((time() - max by(namespace,pod)(kube_pod_start_time{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\"})) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))), \"workload\", \" / \", \"namespace\", \"pod\"))",
+          "expr": "max by(workload)(label_join((time() - max by(namespace,pod)(kube_pod_start_time{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\"})) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))), \"workload\", \" / \", \"namespace\", \"pod\"))",
           "legendFormat": "",
           "instant": true,
           "range": false,
           "format": "table"
         }
       ],
+      "description": "Bars compare current usage to the highest value in each column. Use the Pod filter for details.",
       "transformations": [
         {
           "id": "joinByField",
@@ -803,11 +914,11 @@
     },
     {
       "id": 12,
-      "title": "Resource budgets   /   Totals for the current selection",
+      "title": "Usage over time   /   Current selection",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 25,
         "w": 24,
         "h": 1
       },
@@ -816,13 +927,13 @@
     },
     {
       "id": 13,
-      "title": "CPU \u00b7 cores",
+      "title": "CPU \u00b7 millicores",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 26,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -830,17 +941,19 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "cores",
+          "unit": "suffix: mCPU",
           "min": 0,
           "color": {
-            "mode": "palette-classic"
+            "mode": "fixed",
+            "fixedColor": "light-blue"
           },
+          "decimals": 2,
           "custom": {
             "fillOpacity": 16,
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
         "overrides": []
@@ -863,30 +976,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[$__rate_interval])))",
+          "expr": "sum(1000 * sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[$__rate_interval])) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))",
           "legendFormat": "Usage",
           "instant": false,
           "range": true,
           "format": "time_series"
-        },
-        {
-          "refId": "B",
-          "expr": "sum(kube_pod_container_resource_requests{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\",resource=\"cpu\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))))",
-          "legendFormat": "Requests",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        },
-        {
-          "refId": "C",
-          "expr": "sum(kube_pod_container_resource_limits{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\",resource=\"cpu\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))))",
-          "legendFormat": "Limits",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
         }
-      ],
-      "description": "Requests and limits sum configured values only. Containers without a limit have no cap."
+      ]
     },
     {
       "id": 14,
@@ -894,9 +990,147 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 26,
         "w": 12,
-        "h": 8
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home2"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "custom": {
+            "fillOpacity": 16,
+            "gradientMode": "opacity",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(sum by(namespace,pod)(container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))",
+          "legendFormat": "Usage",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "Configured resources   /   Current selection",
+      "type": "row",
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 16,
+      "title": "CPU \u00b7 requests and limits",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home2"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: mCPU",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 2,
+          "custom": {
+            "fillOpacity": 16,
+            "gradientMode": "opacity",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1000 * sum(kube_pod_container_resource_requests{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\",resource=\"cpu\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))))",
+          "legendFormat": "Requests",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "expr": "1000 * sum(kube_pod_container_resource_limits{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\",resource=\"cpu\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))))",
+          "legendFormat": "Limits",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "description": "Totals include configured values only. A missing line means no value was reported."
+    },
+    {
+      "id": 17,
+      "title": "Memory \u00b7 requests and limits",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 34,
+        "w": 12,
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -914,7 +1148,7 @@
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
         "overrides": []
@@ -937,38 +1171,30 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(sum by(namespace,pod)(container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}))",
-          "legendFormat": "Usage",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        },
-        {
-          "refId": "B",
-          "expr": "sum(kube_pod_container_resource_requests{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\",resource=\"memory\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))))",
+          "expr": "sum(kube_pod_container_resource_requests{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\",resource=\"memory\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))))",
           "legendFormat": "Requests",
           "instant": false,
           "range": true,
           "format": "time_series"
         },
         {
-          "refId": "C",
-          "expr": "sum(kube_pod_container_resource_limits{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\",resource=\"memory\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))))",
+          "refId": "B",
+          "expr": "sum(kube_pod_container_resource_limits{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\",resource=\"memory\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))))",
           "legendFormat": "Limits",
           "instant": false,
           "range": true,
           "format": "time_series"
         }
       ],
-      "description": "Requests and limits sum configured values only. Containers without a limit have no cap."
+      "description": "Totals include configured values only. A missing line means no value was reported."
     },
     {
-      "id": 15,
+      "id": 18,
       "title": "Stability and traffic",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 41,
         "w": 24,
         "h": 1
       },
@@ -976,14 +1202,14 @@
       "panels": []
     },
     {
-      "id": 16,
+      "id": 19,
       "title": "Container restarts \u00b7 rolling hour",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 42,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -1001,7 +1227,7 @@
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
         "overrides": []
@@ -1024,7 +1250,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "round(sum(sum by(namespace,pod)(increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[1h]))))",
+          "expr": "round(sum(sum by(namespace,pod)(increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[1h])) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))",
           "legendFormat": "Restarts",
           "instant": false,
           "range": true,
@@ -1033,14 +1259,14 @@
       ]
     },
     {
-      "id": 17,
+      "id": 20,
       "title": "Pod network \u00b7 eth0 across all containers",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 37,
+        "y": 42,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -1058,10 +1284,41 @@
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Received"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sent"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-orange"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -1081,7 +1338,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(sum by(namespace,pod)(rate(container_network_receive_bytes_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",interface=\"eth0\"}[$__rate_interval])) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))))",
+          "expr": "sum(sum by(namespace,pod)(rate(container_network_receive_bytes_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",interface=\"eth0\"}[$__rate_interval])) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))))",
           "legendFormat": "Received",
           "instant": false,
           "range": true,
@@ -1089,7 +1346,7 @@
         },
         {
           "refId": "B",
-          "expr": "sum(sum by(namespace,pod)(rate(container_network_transmit_bytes_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",interface=\"eth0\"}[$__rate_interval])) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1))))",
+          "expr": "sum(sum by(namespace,pod)(rate(container_network_transmit_bytes_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",interface=\"eth0\"}[$__rate_interval])) and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))))",
           "legendFormat": "Sent",
           "instant": false,
           "range": true,
@@ -1098,12 +1355,12 @@
       ]
     },
     {
-      "id": 18,
+      "id": 21,
       "title": "Workload failures",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 49,
         "w": 24,
         "h": 1
       },
@@ -1111,14 +1368,14 @@
       "panels": []
     },
     {
-      "id": 19,
-      "title": "Pod phases \u00b7 namespace and pod filters",
+      "id": 22,
+      "title": "Pod phases",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 50,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -1136,7 +1393,7 @@
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
         "overrides": []
@@ -1159,7 +1416,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by(phase)(kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\"})",
+          "expr": "sum by(phase)(kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\"} and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))",
           "legendFormat": "{{phase}}",
           "instant": false,
           "range": true,
@@ -1168,14 +1425,14 @@
       ]
     },
     {
-      "id": 20,
+      "id": 23,
       "title": "Container state",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 46,
+        "y": 50,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -1193,7 +1450,7 @@
             "gradientMode": "opacity",
             "lineWidth": 2,
             "showPoints": "never",
-            "lineInterpolation": "smooth"
+            "lineInterpolation": "linear"
           }
         },
         "overrides": []
@@ -1216,7 +1473,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(kube_pod_container_status_running{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"})",
+          "expr": "sum(kube_pod_container_status_running{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))",
           "legendFormat": "Running",
           "instant": false,
           "range": true,
@@ -1224,7 +1481,7 @@
         },
         {
           "refId": "B",
-          "expr": "sum(kube_pod_container_status_waiting{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"})",
+          "expr": "sum(kube_pod_container_status_waiting{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))",
           "legendFormat": "Waiting",
           "instant": false,
           "range": true,
@@ -1232,7 +1489,7 @@
         },
         {
           "refId": "C",
-          "expr": "sum(kube_pod_container_status_terminated{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"})",
+          "expr": "sum(kube_pod_container_status_terminated{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) group by(namespace,pod,workload)(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace=~\"$namespace\",created_by_kind=\"Node\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))",
           "legendFormat": "Terminated",
           "instant": false,
           "range": true,
