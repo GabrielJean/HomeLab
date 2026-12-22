@@ -82,7 +82,7 @@ class Dashboard:
         self.panel(title, "row", 24, 1)
 
     def card(self, title, q, unit, color, spark=False):
-        return self.panel(title, "stat", 4, 4, [(title, q)], unit, color,
+        return self.panel(title, "stat", 8, 3, [(title, q)], unit, color,
                           graphMode="area" if spark else "none", textMode="value",
                           colorMode="value", justifyMode="center")
 
@@ -162,11 +162,11 @@ def applications(home):
     selected = ' and on(namespace,pod) (' + count + ')'
     d.card("Active pods", 'count(' + count + ')', "short", BLUE)
     d.card("Containers ready", 'avg(' + status + ')', "percentunit", READY)
-    d.card("Restarts · 1h", 'round(sum(' + restarts + '))', "short", FAULT)
-    d.card("CPU · cores", 'sum(' + cpu + ')', "cores", BLUE, True)
-    d.card("Working memory", 'sum(' + mem + ')', "bytes", PURPLE, True)
     d.card("Pods pending", 'sum(kube_pod_status_phase{' + pod + ',phase="Pending"}' + selected + ')',
            "short", FAULT)
+    d.card("CPU · cores", 'sum(' + cpu + ')', "cores", BLUE, True)
+    d.card("Working memory", 'sum(' + mem + ')', "bytes", PURPLE, True)
+    d.card("Restarts · 1h", 'round(sum(' + restarts + '))', "short", FAULT)
     d.row("Top pods   /   Select a bar to focus on a pod")
     d.rank("CPU · cores", cpu, "cores", BLUE, "pod")
     d.rank("Working memory", mem, "bytes", PURPLE, "pod")
@@ -181,7 +181,7 @@ def applications(home):
     rename = {"workload": "Namespace / pod"}
     for target, (name, _, unit) in zip(table["targets"], columns):
         rename["Value #" + target["refId"]] = name
-        props = dict(unit=unit, **{"custom.width": 145})
+        props = dict(unit=unit, **{"custom.width": 108})
         if name == "Ready":
             props.update(thresholds=thresholds(READY), color=dict(mode="thresholds"),
                          **{"custom.cellOptions": dict(type="color-text")})
@@ -205,8 +205,8 @@ def applications(home):
                                      ',interface="eth0"}' + RATE + ')') + selected + ')')
               for label, key in [("Received", "receive"), ("Sent", "transmit")]])
     d.row("Workload failures")
-    d.trend("Pods by phase", "short",
-            ("{{phase}}", "sum by(phase)(kube_pod_status_phase{" + pod + "})" ))
+    d.trend("Pod phases · namespace and pod filters", "short",
+            ("{{phase}}", "sum by(phase)(kube_pod_status_phase{" + pod + "})"))
     d.trend("Container state", "short", *[
         (state.title(), "sum(kube_pod_container_status_" + state + "{" + sel + "})")
         for state in ("running", "waiting", "terminated")])

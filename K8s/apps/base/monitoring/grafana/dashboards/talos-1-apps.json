@@ -114,8 +114,8 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 4,
-        "h": 4
+        "w": 8,
+        "h": 3
       },
       "datasource": {
         "type": "prometheus",
@@ -161,10 +161,10 @@
       "title": "Containers ready",
       "type": "stat",
       "gridPos": {
-        "x": 4,
+        "x": 8,
         "y": 0,
-        "w": 4,
-        "h": 4
+        "w": 8,
+        "h": 3
       },
       "datasource": {
         "type": "prometheus",
@@ -221,172 +221,13 @@
     },
     {
       "id": 3,
-      "title": "Restarts \u00b7 1h",
-      "type": "stat",
-      "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "home1"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "green"
-              },
-              {
-                "value": 1,
-                "color": "red"
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "graphMode": "none",
-        "textMode": "value",
-        "colorMode": "value",
-        "justifyMode": "center",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "round(sum(sum by(namespace,pod)(increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[1h]))))",
-          "legendFormat": "Restarts \u00b7 1h",
-          "instant": true,
-          "range": false,
-          "format": "time_series"
-        }
-      ]
-    },
-    {
-      "id": 4,
-      "title": "CPU \u00b7 cores",
-      "type": "stat",
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "home1"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "cores",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "light-blue"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "graphMode": "area",
-        "textMode": "value",
-        "colorMode": "value",
-        "justifyMode": "center",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[$__rate_interval])))",
-          "legendFormat": "CPU \u00b7 cores",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ]
-    },
-    {
-      "id": 5,
-      "title": "Working memory",
+      "title": "Pods pending",
       "type": "stat",
       "gridPos": {
         "x": 16,
         "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "home1"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "purple"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "graphMode": "area",
-        "textMode": "value",
-        "colorMode": "value",
-        "justifyMode": "center",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(sum by(namespace,pod)(container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}))",
-          "legendFormat": "Working memory",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ]
-    },
-    {
-      "id": 6,
-      "title": "Pods pending",
-      "type": "stat",
-      "gridPos": {
-        "x": 20,
-        "y": 0,
-        "w": 4,
-        "h": 4
+        "w": 8,
+        "h": 3
       },
       "datasource": {
         "type": "prometheus",
@@ -440,12 +281,171 @@
       ]
     },
     {
+      "id": 4,
+      "title": "CPU \u00b7 cores",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 8,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home1"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "cores",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "area",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[$__rate_interval])))",
+          "legendFormat": "CPU \u00b7 cores",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Working memory",
+      "type": "stat",
+      "gridPos": {
+        "x": 8,
+        "y": 3,
+        "w": 8,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home1"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "area",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(sum by(namespace,pod)(container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}))",
+          "legendFormat": "Working memory",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Restarts \u00b7 1h",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 3,
+        "w": 8,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home1"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 1,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "round(sum(sum by(namespace,pod)(increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"}[1h]))))",
+          "legendFormat": "Restarts \u00b7 1h",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
       "id": 7,
       "title": "Top pods   /   Select a bar to focus on a pod",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 6,
         "w": 24,
         "h": 1
       },
@@ -458,7 +458,7 @@
       "type": "bargauge",
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 7,
         "w": 12,
         "h": 9
       },
@@ -515,7 +515,7 @@
       "type": "bargauge",
       "gridPos": {
         "x": 12,
-        "y": 5,
+        "y": 7,
         "w": 12,
         "h": 9
       },
@@ -572,7 +572,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 16,
         "w": 24,
         "h": 1
       },
@@ -585,7 +585,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 17,
         "w": 24,
         "h": 10
       },
@@ -614,7 +614,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 145
+                "value": 108
               },
               {
                 "id": "thresholds",
@@ -658,7 +658,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 145
+                "value": 108
               }
             ]
           },
@@ -674,7 +674,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 145
+                "value": 108
               }
             ]
           },
@@ -690,7 +690,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 145
+                "value": 108
               }
             ]
           },
@@ -706,7 +706,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 145
+                "value": 108
               }
             ]
           }
@@ -807,7 +807,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 27,
         "w": 24,
         "h": 1
       },
@@ -820,7 +820,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -894,7 +894,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -968,7 +968,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 36,
         "w": 24,
         "h": 1
       },
@@ -981,7 +981,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 37,
         "w": 12,
         "h": 8
       },
@@ -1038,7 +1038,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 35,
+        "y": 37,
         "w": 12,
         "h": 8
       },
@@ -1103,7 +1103,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 45,
         "w": 24,
         "h": 1
       },
@@ -1112,11 +1112,11 @@
     },
     {
       "id": 19,
-      "title": "Pods by phase",
+      "title": "Pod phases \u00b7 namespace and pod filters",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 46,
         "w": 12,
         "h": 8
       },
@@ -1173,7 +1173,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 44,
+        "y": 46,
         "w": 12,
         "h": 8
       },

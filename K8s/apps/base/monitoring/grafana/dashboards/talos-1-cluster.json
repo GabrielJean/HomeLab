@@ -44,8 +44,8 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 4,
-        "h": 4
+        "w": 8,
+        "h": 3
       },
       "datasource": {
         "type": "prometheus",
@@ -118,10 +118,10 @@
       "title": "Pods not ready",
       "type": "stat",
       "gridPos": {
-        "x": 4,
+        "x": 8,
         "y": 0,
-        "w": 4,
-        "h": 4
+        "w": 8,
+        "h": 3
       },
       "datasource": {
         "type": "prometheus",
@@ -179,10 +179,10 @@
       "title": "Targets down",
       "type": "stat",
       "gridPos": {
-        "x": 8,
+        "x": 16,
         "y": 0,
-        "w": 4,
-        "h": 4
+        "w": 8,
+        "h": 3
       },
       "datasource": {
         "type": "prometheus",
@@ -240,10 +240,10 @@
       "title": "CPU busy",
       "type": "stat",
       "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 4,
-        "h": 4
+        "x": 0,
+        "y": 3,
+        "w": 8,
+        "h": 3
       },
       "datasource": {
         "type": "prometheus",
@@ -307,10 +307,10 @@
       "title": "Memory used",
       "type": "stat",
       "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 4,
-        "h": 4
+        "x": 8,
+        "y": 3,
+        "w": 8,
+        "h": 3
       },
       "datasource": {
         "type": "prometheus",
@@ -374,10 +374,10 @@
       "title": "Disk used \u00b7 /var",
       "type": "stat",
       "gridPos": {
-        "x": 20,
-        "y": 0,
-        "w": 4,
-        "h": 4
+        "x": 16,
+        "y": 3,
+        "w": 8,
+        "h": 3
       },
       "datasource": {
         "type": "prometheus",
@@ -442,7 +442,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 6,
         "w": 24,
         "h": 1
       },
@@ -455,7 +455,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 7,
         "w": 12,
         "h": 8
       },
@@ -522,7 +522,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 5,
+        "y": 7,
         "w": 12,
         "h": 8
       },
@@ -587,7 +587,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 15,
         "w": 24,
         "h": 1
       },
@@ -600,7 +600,7 @@
       "type": "bargauge",
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 16,
         "w": 12,
         "h": 9
       },
@@ -657,7 +657,7 @@
       "type": "bargauge",
       "gridPos": {
         "x": 12,
-        "y": 14,
+        "y": 16,
         "w": 12,
         "h": 9
       },
@@ -714,7 +714,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 25,
         "w": 24,
         "h": 1
       },
@@ -727,7 +727,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 26,
         "w": 12,
         "h": 8
       },
@@ -792,7 +792,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 24,
+        "y": 26,
         "w": 12,
         "h": 8
       },
@@ -857,7 +857,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 34,
         "w": 24,
         "h": 1
       },
@@ -870,7 +870,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 35,
         "w": 12,
         "h": 8
       },
@@ -927,7 +927,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 33,
+        "y": 35,
         "w": 12,
         "h": 8
       },
@@ -984,7 +984,7 @@
       "type": "bargauge",
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 43,
         "w": 12,
         "h": 8
       },
@@ -1049,7 +1049,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 41,
+        "y": 43,
         "w": 12,
         "h": 8
       },
