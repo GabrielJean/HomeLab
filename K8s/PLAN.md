@@ -660,7 +660,7 @@ Phase 7 is split into two stages:
 
 #### 7A.2: Deploy Prometheus in each home
 
-1. Deploy the shared Flux HelmRelease in `apps/base/monitoring` with a 12 GiB PVC and 8 GB retention cap per home. Scrape kubelet and cAdvisor via the Kubernetes API proxy using the Prometheus service account and cluster CA.
+1. Deploy the shared Flux HelmRelease in `apps/base/monitoring` with a 12 GiB PVC and 8 GB retention cap per home. Refresh the public CA in each overlay’s `kubelet-ca.yaml` when Talos rotates the kubelet CA. Verify the new CA against the node before trusting it.
 2. Use a persistent `local-path` PVC for the TSDB.
 3. Start with **30 days of retention**. Set retention by time and size so the disk cannot be consumed without bound.
 4. Start with a **60-second scrape interval**. Adjust after measuring ingestion rate, CPU, RAM, and disk use.
