@@ -75,24 +75,11 @@
         siteMonitor: https://stockbot.talos-1.gwebs.ca
 
 - Monitoring:
-    - Talos-1 Cluster:
-        href: https://grafana.talos-1.gwebs.ca/d/talos-1-cluster
+    - Grafana:
+        href: https://grafana.talos-1.gwebs.ca/dashboards
         icon: grafana.png
-        description: Node health, storage and network
+        description: Cluster and application dashboards for both homes
         siteMonitor: https://grafana.talos-1.gwebs.ca/api/health
-    - Talos-1 Applications:
-        href: https://grafana.talos-1.gwebs.ca/d/talos-1-apps
-        icon: grafana.png
-        description: Pod readiness, CPU and memory
-    - Talos-2 Cluster:
-        href: https://grafana.talos-1.gwebs.ca/d/talos-2-cluster
-        icon: grafana.png
-        description: Node health, storage and network
-        siteMonitor: https://grafana.talos-1.gwebs.ca/api/health
-    - Talos-2 Applications:
-        href: https://grafana.talos-1.gwebs.ca/d/talos-2-apps
-        icon: grafana.png
-        description: Pod readiness, CPU and memory
     - Healthchecks:
         href: https://healthchecks.io/
         icon: healthchecks.png
