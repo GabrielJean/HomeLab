@@ -74,7 +74,7 @@ class Dashboard:
             if kind != "timeseries":
                 field.update(max=1)
         if unit == MCPU:
-            field.update(decimals=2)
+            field.update(decimals=2 if kind != "timeseries" else 1)
         if kind == "timeseries":
             field.update(custom=dict(fillOpacity=16, gradientMode="opacity", lineWidth=2,
                                      showPoints="never", lineInterpolation="linear"))
@@ -93,9 +93,9 @@ class Dashboard:
     def row(self, title):
         self.panel(title, "row", 24, 1)
 
-    def card(self, title, q, unit, color, spark=False):
+    def card(self, title, q, unit, color):
         panel = self.panel("", "stat", 4, 3, [(title, q)], unit, color,
-                           graphMode="area" if spark else "none", textMode="value_and_name",
+                           graphMode="none", textMode="value_and_name",
                            orientation="vertical", colorMode="value", justifyMode="center",
                            text=dict(titleSize=13, valueSize=23))
         panel["fieldConfig"]["defaults"]["displayName"] = title
@@ -133,9 +133,9 @@ def cluster(home):
         "1": dict(text="Ready", color="green"), "0": dict(text="Not ready", color="red")})]
     d.card("Unready pods", unready, "short", FAULT)
     d.card("Targets down", "sum(up == bool 0)", "short", FAULT)
-    d.card("CPU busy", cpu, "percentunit", LOAD, True)
-    d.card("Memory used", mem, "percentunit", LOAD, True)
-    d.card("Disk · /var", disk, "percentunit", LOAD, True)
+    d.card("CPU busy", cpu, "percentunit", LOAD)
+    d.card("Memory used", mem, "percentunit", LOAD)
+    d.card("Disk · /var", disk, "percentunit", LOAD)
     d.row("Host capacity")
     d.trend("CPU and memory", "percentunit", ("CPU busy", cpu), ("Memory used", mem))
     d.trend("Free disk space · /var", "bytes", ("Available", 'node_filesystem_avail_bytes{mountpoint="/var"}'))
@@ -167,15 +167,19 @@ def workloads(ns, match=".*"):
     def label(expr, source):
         return f'label_replace({expr}, "workload", "$1", "{source}", "(.+)")'
 
-    rs = 'kube_pod_info{' + ns + ',created_by_kind="ReplicaSet"}'
+    rs_filter = ns + ',created_by_kind="ReplicaSet"'
+    rs = 'kube_pod_info{' + rs_filter + '}'
     owners = ('kube_replicaset_owner{' + ns + ',owner_kind="Deployment",owner_is_controller="true",'
               'owner_name=~"' + match + '"}')
     deployments = (rs + ' * on(namespace,created_by_name) group_left(workload) label_replace('
                    + label(owners, "owner_name") + ', "created_by_name", "$1", "replicaset", "(.+)")')
     # Static control-plane pods share a Node owner and must stay distinct.
-    other = 'kube_pod_info{' + ns + ',created_by_kind!~"ReplicaSet|Node",created_by_name=~"' + match + '"}'
-    static = 'kube_pod_info{' + ns + ',created_by_kind="Node",pod=~"' + match + '"}'
-    return ('group by(namespace,pod,workload)(' + deployments + ' or ' +
+    other = 'kube_pod_info{' + ns + ',created_by_kind!~"ReplicaSet|Node|",created_by_name=~"' + match + '"}'
+    static = 'kube_pod_info{' + ns + ',created_by_kind=~"Node|",pod=~"' + match + '"}'
+    standalone = ('(kube_pod_info{' + rs_filter + ',created_by_name=~"' + match + '"} unless on(namespace,created_by_name) '
+                  'label_replace(kube_replicaset_owner{owner_kind="Deployment",owner_is_controller="true"}, '
+                  '"created_by_name", "$1", "replicaset", "(.+)"))')
+    return ('group by(namespace,pod,workload)(' + label(standalone, "created_by_name") + ' or ' + deployments + ' or ' +
             label(other, "created_by_name") + ' or ' + label(static, "pod") + ')')
 
 
@@ -211,7 +215,7 @@ def applications(home):
     d.card("Ready", 'avg(' + status + ')', "percentunit", READY)
     d.card("Pods pending", 'sum(kube_pod_status_phase{' + pod + ',phase="Pending"}' + selected + ')',
            "short", FAULT)
-    d.card("CPU", cpu_total, MCPU, BLUE)
+    d.card("CPU · mCPU", cpu_total, "none", BLUE)["fieldConfig"]["defaults"]["decimals"] = 1
     d.card("Memory", mem_total, "bytes", PURPLE)
     d.card("Restarts · 1h", 'round(sum(' + restarts + scope + '))', "short", FAULT)
     d.row("Top workloads   /   Select a bar to inspect replicas")
@@ -226,17 +230,22 @@ def applications(home):
     table = d.panel("Inventory · least ready first", "table", 24, 10, queries, showHeader=True,
                     sortBy=[dict(displayName="Ready", desc=False)])
     table["description"] = "Bars compare current usage to the highest value in each column. Use the Pod filter for details."
-    table["fieldConfig"]["defaults"]["custom"] = dict(filterable=True)
+    table["fieldConfig"]["overrides"].append(dict(
+        matcher=dict(id="byName", options="Namespace / pod"),
+        properties=[dict(id="custom.minWidth", value=260), dict(id="custom.wrapText", value=True),
+                    dict(id="custom.filterable", value=True)]))
     rename = {"workload": "Namespace / pod"}
     for target, (name, _, unit) in zip(table["targets"], columns):
         rename["Value #" + target["refId"]] = name
-        props = dict(unit=unit, **{"custom.width": 108})
+        props = dict(unit=unit)
         if name in ("CPU", "Memory"):
             props.update(color=dict(mode="fixed", fixedColor=BLUE if name == "CPU" else PURPLE),
-                         **{"custom.width": 185, "custom.cellOptions": dict(type="gauge", mode="basic",
+                         **{"custom.minWidth": 158, "custom.cellOptions": dict(type="gauge", mode="basic",
                                                                            valueDisplayMode="text")})
             if name == "CPU":
                 props.update(decimals=2)
+        else:
+            props["custom.width"] = {"Ready": 80, "Age": 96, "Restarts · 1h": 104}[name]
         if name == "Ready":
             props.update(thresholds=thresholds(READY), color=dict(mode="thresholds"),
                          **{"custom.cellOptions": dict(type="color-text")})
