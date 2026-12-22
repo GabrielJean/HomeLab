@@ -116,7 +116,7 @@ class Dashboard:
                        showUnfilled=True, namePlacement="top", maxVizHeight=42, text=dict(titleSize=12, valueSize=14), valueMode="color")
         url = f"/d/talos-{self.home}-apps?" + "${__url_time_range}&var-" + scope + "=${__field.labels." + scope + "}"
         if scope == "workload":
-            url += "&var-namespace=${__field.labels.namespace}"
+            url += "&var-namespace=${__field.labels.namespace}&${view:queryparam}"
         p["fieldConfig"]["defaults"]["links"] = [dict(title="Inspect "+scope, url=url, oneClick=True)]
 
 
@@ -185,10 +185,21 @@ def workloads(ns, match=".*"):
 
 def applications(home):
     d = Dashboard(home, "apps")
-    ns = 'namespace=~"$namespace"'
+    # Exclude platform namespaces so newly deployed applications appear automatically.
+    platform = ("kube-.*|cert-manager|external-secrets|flux-system|headlamp|local-path-storage|"
+                "monitoring|tailscale|traefik|volsync-system")
+    views = [("All pods", "__none__"), ("My apps", platform)]
+    d.variables.append(dict(
+        name="view", label="View", type="custom", multi=False, includeAll=False,
+        description="My apps hides Kubernetes, networking, storage, monitoring and cluster management pods.",
+        query=", ".join(f"{label} : {value}" for label, value in views),
+        options=[dict(text=label, value=value, selected=i == 0) for i, (label, value) in enumerate(views)],
+        current=dict(text=views[0][0], value=views[0][1])))
+    exclude = 'namespace!~"${view:raw}"'
+    ns = exclude + ',namespace=~"$namespace"'
     pod = ns + ',pod=~"$pod",pod!=""'
     sel = pod + ',container=~"$container",container!="",container!="POD"'
-    d.variable("namespace", "kube_pod_info")
+    d.variable("namespace", "kube_pod_info{" + exclude + "}")
     d.query_variable("workload", workloads(ns))
     mapping = workloads(ns, "$workload")
     d.query_variable("pod", mapping)
