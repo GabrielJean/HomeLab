@@ -67,7 +67,7 @@ spec:
             - |
               # Write atomically and omit failed scans instead of publishing partial sizes.
               metric() {
-                printf 'node_pvc_directory_used_bytes{namespace="%s",persistentvolumeclaim="%s"} %s\n' "$1" "$2" "$(($3 * 1024))"
+                printf 'node_pvc_used_bytes{namespace="%s",persistentvolumeclaim="%s"} %s\n' "$1" "$2" "$3"
               }
               local_claims() {
                 for dir in /claims/*/*; do
@@ -76,32 +76,42 @@ spec:
                   claim=$(basename "$dir")
                   case "$ns$claim" in *[!a-z0-9.-]*) continue ;; esac
                   if size=$(du -skx "$dir" 2>/dev/null); then
-                    metric "$ns" "$claim" "$(echo "$size" | cut -f1)"
+                    kib=$(echo "$size" | cut -f1)
+                    metric "$ns" "$claim" "$((kib * 1024))"
                   else
                     echo "Scan failed for $ns/$claim" >&2
                   fi
                 done
               }
               vault_claims() {
-                # One traversal for Samba's root and the shared Plex media subtree.
-                if du -kx -d 1 /vault > /metrics/vault.tmp 2>/dev/null; then
-                  while read -r size path; do
-                    case "$path" in
-                      /vault) metric samba samba-vault-pvc "$size" ;;
-                      /vault/Medias)
-                        metric plex plex-medias-pvc "$size"
-                        metric plexapps medias-pvc "$size" ;;
-                    esac
-                  done < /metrics/vault.tmp
-                else
-                  echo "Vault scan failed" >&2
-                fi
+                # Each Vault dataset is a separate VirtioFS mount. Enter each
+                # directory to activate it, then count each filesystem once.
+                seen=" "
+                total=0
+                for path in /vault /vault/*; do
+                  [ ! -L "$path" ] && [ -d "$path" ] || continue
+                  dev=$(stat -c %d "$path/.") || return 1
+                  case "$seen" in *" $dev "*) continue ;; esac
+                  seen="$seen$dev "
+                  blocks=$(stat -f -c '%b %f %S' "$path/.") || return 1
+                  set -- $blocks
+                  bytes=$(( ($1 - $2) * $3 ))
+                  total=$((total + bytes))
+                  if [ "$path" = /vault/Medias ]; then
+                    metric plex plex-medias-pvc "$bytes"
+                    metric plexapps medias-pvc "$bytes"
+                  fi
+                done
+                metric samba samba-vault-pvc "$total"
               }
               if [ -d /vault/Medias ]; then
                 while true; do
-                  vault_claims > /metrics/vault.new
+                  if ! vault_claims > /metrics/vault.new; then
+                    echo "Vault measurement failed" >&2
+                    : > /metrics/vault.new
+                  fi
                   mv /metrics/vault.new /metrics/vault.prom
-                  sleep 1800
+                  sleep 300
                 done &
               fi
               while true; do

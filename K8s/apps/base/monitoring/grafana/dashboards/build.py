@@ -183,6 +183,60 @@ def workloads(ns, match=".*"):
             label(other, "created_by_name") + ' or ' + label(static, "pod") + ')')
 
 
+def storage(d, pod, selected):
+    # A PVC can be mounted by several pods. Keep one row per binding, but only
+    # one history series per claim. Never sum shared directory usage across pods.
+    key = "namespace,persistentvolumeclaim"
+    bindings = ("group by(namespace,pod,persistentvolumeclaim)("
+                "kube_pod_spec_volumes_persistentvolumeclaims_info{" + pod + "}" + selected + ")")
+    join = " * on(" + key + ") group_left() "
+    requested = "kube_persistentvolumeclaim_resource_requests_storage_bytes"
+    used = "node_pvc_used_bytes"
+    usage = "(" + used + " / on(" + key + ") (" + requested + " > 0))"
+    d.row("Persistent storage   /   Active pods")
+    title = "PVC usage by pod"
+    if d.home == 1:
+        title += "   ·   Plex and Plexapps share media inside the Samba volume"
+    queries = []
+    for expr in (requested, used, usage):
+        # The first frame supplies the display columns for the outer join.
+        q = ('label_join(' + bindings + join + expr +
+             ', "binding", "/", "namespace", "pod", "persistentvolumeclaim")')
+        queries.append(("", q if expr == requested else "max by(binding)(" + q + ")"))
+    table = d.panel(title, "table", 24, 9, queries, showHeader=True,
+                    sortBy=[dict(displayName="Of request", desc=True)])
+    table["description"] = (
+        "Allocated disk blocks for each PVC directory. Requests are reference sizes, not enforced quotas. "
+        "The same claim can appear on multiple pods. Shared paths overlap, so do not add these rows. "
+        "Local directory blocks and Vault filesystem usage are checked every 5 minutes. "
+        "A dash means no measurement is available. Container filters select pods, not individual mounts.")
+    table["fieldConfig"]["defaults"]["noValue"] = "—"
+    rename = {"namespace": "Namespace", "pod": "Pod", "persistentvolumeclaim": "PVC",
+              "Value #A": "Requested", "Value #B": "Used", "Value #C": "Of request"}
+    table["transformations"] = [
+        dict(id="joinByField", options=dict(byField="binding", mode="outerTabular")),
+        dict(id="organize", options=dict(
+            renameByName=rename, indexByName={name: i for i, name in enumerate(rename)},
+            excludeByName={k: True for k in ("binding", "Time", "Time 1", "Time 2", "Time 3")}))]
+    for name in rename.values():
+        if name in ("Namespace", "Pod", "PVC"):
+            props = {"custom.filterable": True, "custom.wrapText": True,
+                     "custom.minWidth": 190 if name == "Pod" else 125}
+        elif name == "Of request":
+            props = {"unit": "percentunit", "decimals": 1, "min": 0, "max": 1,
+                     "custom.minWidth": 180, "color": dict(mode="thresholds"),
+                     "thresholds": thresholds(("blue", (0.8, "orange"), (1, "red"))),
+                     "custom.cellOptions": dict(type="gauge", mode="basic", valueDisplayMode="text")}
+        else:
+            props = {"unit": "bytes", "custom.width": 112}
+        table["fieldConfig"]["overrides"].append(dict(matcher=dict(id="byName", options=name),
+            properties=[dict(id=k, value=v) for k, v in props.items()]))
+    for name, metric, unit in [("Used space by PVC", used, "bytes"),
+                               ("Usage relative to request", usage, "percentunit")]:
+        d.trend(name, unit, ("{{namespace}} / {{persistentvolumeclaim}}",
+                             metric + " and on(" + key + ") " + bindings))
+
+
 def applications(home):
     d = Dashboard(home, "apps")
     # Exclude platform namespaces so newly deployed applications appear automatically.
@@ -265,6 +319,7 @@ def applications(home):
     table["transformations"] = [dict(id="joinByField", options=dict(byField="workload", mode="outerTabular")),
                                 dict(id="organize", options=dict(renameByName=rename,
                                      excludeByName={"Time": True, **{f"Time {i}": True for i in range(1, 6)}}))]
+    storage(d, pod, selected)
     d.row("Usage over time   /   Current selection")
     for title, unit, usage, color in [("CPU · millicores", MCPU, cpu_total, BLUE),
                                       ("Working memory", "bytes", mem_total, PURPLE)]:

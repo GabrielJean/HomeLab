@@ -956,7 +956,7 @@
     },
     {
       "id": 12,
-      "title": "Usage over time   /   Current selection",
+      "title": "Persistent storage   /   Active pods",
       "type": "row",
       "gridPos": {
         "x": 0,
@@ -969,11 +969,400 @@
     },
     {
       "id": 13,
+      "title": "PVC usage by pod   \u00b7   Plex and Plexapps share media inside the Samba volume",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home1"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "\u2014"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Namespace"
+            },
+            "properties": [
+              {
+                "id": "custom.filterable",
+                "value": true
+              },
+              {
+                "id": "custom.wrapText",
+                "value": true
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 125
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pod"
+            },
+            "properties": [
+              {
+                "id": "custom.filterable",
+                "value": true
+              },
+              {
+                "id": "custom.wrapText",
+                "value": true
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PVC"
+            },
+            "properties": [
+              {
+                "id": "custom.filterable",
+                "value": true
+              },
+              {
+                "id": "custom.wrapText",
+                "value": true
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 125
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requested"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "custom.width",
+                "value": 112
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Used"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "custom.width",
+                "value": 112
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Of request"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 180
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "blue"
+                    },
+                    {
+                      "value": 0.8,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 1,
+                      "color": "red"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Of request",
+            "desc": true
+          }
+        ],
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_join(group by(namespace,pod,persistentvolumeclaim)(kube_pod_spec_volumes_persistentvolumeclaims_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(label_replace((kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\",created_by_name=~\"$workload\"} unless on(namespace,created_by_name) label_replace(kube_replicaset_owner{owner_kind=\"Deployment\",owner_is_controller=\"true\"}, \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\")), \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace!~\"${view:raw}\",namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node|\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=~\"Node|\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))) * on(namespace,persistentvolumeclaim) group_left() kube_persistentvolumeclaim_resource_requests_storage_bytes, \"binding\", \"/\", \"namespace\", \"pod\", \"persistentvolumeclaim\")",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "expr": "max by(binding)(label_join(group by(namespace,pod,persistentvolumeclaim)(kube_pod_spec_volumes_persistentvolumeclaims_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(label_replace((kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\",created_by_name=~\"$workload\"} unless on(namespace,created_by_name) label_replace(kube_replicaset_owner{owner_kind=\"Deployment\",owner_is_controller=\"true\"}, \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\")), \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace!~\"${view:raw}\",namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node|\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=~\"Node|\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))) * on(namespace,persistentvolumeclaim) group_left() node_pvc_used_bytes, \"binding\", \"/\", \"namespace\", \"pod\", \"persistentvolumeclaim\"))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "expr": "max by(binding)(label_join(group by(namespace,pod,persistentvolumeclaim)(kube_pod_spec_volumes_persistentvolumeclaims_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(label_replace((kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\",created_by_name=~\"$workload\"} unless on(namespace,created_by_name) label_replace(kube_replicaset_owner{owner_kind=\"Deployment\",owner_is_controller=\"true\"}, \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\")), \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace!~\"${view:raw}\",namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node|\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=~\"Node|\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\"))))) * on(namespace,persistentvolumeclaim) group_left() (node_pvc_used_bytes / on(namespace,persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes > 0)), \"binding\", \"/\", \"namespace\", \"pod\", \"persistentvolumeclaim\"))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "description": "Allocated disk blocks for each PVC directory. Requests are reference sizes, not enforced quotas. The same claim can appear on multiple pods. Shared paths overlap, so do not add these rows. Local directory blocks and Vault filesystem usage are checked every 5 minutes. A dash means no measurement is available. Container filters select pods, not individual mounts.",
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "binding",
+            "mode": "outerTabular"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "namespace": "Namespace",
+              "pod": "Pod",
+              "persistentvolumeclaim": "PVC",
+              "Value #A": "Requested",
+              "Value #B": "Used",
+              "Value #C": "Of request"
+            },
+            "indexByName": {
+              "namespace": 0,
+              "pod": 1,
+              "persistentvolumeclaim": 2,
+              "Value #A": 3,
+              "Value #B": 4,
+              "Value #C": 5
+            },
+            "excludeByName": {
+              "binding": true,
+              "Time": true,
+              "Time 1": true,
+              "Time 2": true,
+              "Time 3": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Used space by PVC",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home1"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 16,
+            "gradientMode": "opacity",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_pvc_used_bytes and on(namespace,persistentvolumeclaim) group by(namespace,pod,persistentvolumeclaim)(kube_pod_spec_volumes_persistentvolumeclaims_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(label_replace((kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\",created_by_name=~\"$workload\"} unless on(namespace,created_by_name) label_replace(kube_replicaset_owner{owner_kind=\"Deployment\",owner_is_controller=\"true\"}, \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\")), \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace!~\"${view:raw}\",namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node|\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=~\"Node|\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))))",
+          "legendFormat": "{{namespace}} / {{persistentvolumeclaim}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "Usage relative to request",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home1"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 1,
+          "custom": {
+            "fillOpacity": 16,
+            "gradientMode": "opacity",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(node_pvc_used_bytes / on(namespace,persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes > 0)) and on(namespace,persistentvolumeclaim) group by(namespace,pod,persistentvolumeclaim)(kube_pod_spec_volumes_persistentvolumeclaims_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\"} and on(namespace,pod) (count by(namespace,pod)(kube_pod_container_status_ready{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",container=~\"$container\",container!=\"\",container!=\"POD\"} and on(namespace,pod) (kube_pod_status_phase{namespace!~\"${view:raw}\",namespace=~\"$namespace\",pod=~\"$pod\",pod!=\"\",phase=~\"Running|Pending|Unknown\"} == 1) and on(namespace,pod) group by(namespace,pod,workload)(label_replace((kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\",created_by_name=~\"$workload\"} unless on(namespace,created_by_name) label_replace(kube_replicaset_owner{owner_kind=\"Deployment\",owner_is_controller=\"true\"}, \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\")), \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=\"ReplicaSet\"} * on(namespace,created_by_name) group_left(workload) label_replace(label_replace(kube_replicaset_owner{namespace!~\"${view:raw}\",namespace=~\"$namespace\",owner_kind=\"Deployment\",owner_is_controller=\"true\",owner_name=~\"$workload\"}, \"workload\", \"$1\", \"owner_name\", \"(.+)\"), \"created_by_name\", \"$1\", \"replicaset\", \"(.+)\") or label_replace(kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind!~\"ReplicaSet|Node|\",created_by_name=~\"$workload\"}, \"workload\", \"$1\", \"created_by_name\", \"(.+)\") or label_replace(kube_pod_info{namespace!~\"${view:raw}\",namespace=~\"$namespace\",created_by_kind=~\"Node|\",pod=~\"$workload\"}, \"workload\", \"$1\", \"pod\", \"(.+)\")))))",
+          "legendFormat": "{{namespace}} / {{persistentvolumeclaim}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "Usage over time   /   Current selection",
+      "type": "row",
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 17,
       "title": "CPU \u00b7 millicores",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 43,
         "w": 12,
         "h": 7
       },
@@ -1027,12 +1416,12 @@
       ]
     },
     {
-      "id": 14,
+      "id": 18,
       "title": "Working memory",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 43,
         "w": 12,
         "h": 7
       },
@@ -1085,12 +1474,12 @@
       ]
     },
     {
-      "id": 15,
+      "id": 19,
       "title": "Configured resources   /   Current selection",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 50,
         "w": 24,
         "h": 1
       },
@@ -1098,12 +1487,12 @@
       "panels": []
     },
     {
-      "id": 16,
+      "id": 20,
       "title": "CPU \u00b7 requests and limits",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 51,
         "w": 12,
         "h": 7
       },
@@ -1165,12 +1554,12 @@
       "description": "Totals include configured values only. A missing line means no value was reported."
     },
     {
-      "id": 17,
+      "id": 21,
       "title": "Memory \u00b7 requests and limits",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 34,
+        "y": 51,
         "w": 12,
         "h": 7
       },
@@ -1231,12 +1620,12 @@
       "description": "Totals include configured values only. A missing line means no value was reported."
     },
     {
-      "id": 18,
+      "id": 22,
       "title": "Stability and traffic",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 58,
         "w": 24,
         "h": 1
       },
@@ -1244,12 +1633,12 @@
       "panels": []
     },
     {
-      "id": 19,
+      "id": 23,
       "title": "Container restarts \u00b7 rolling hour",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 42,
+        "y": 59,
         "w": 12,
         "h": 7
       },
@@ -1301,12 +1690,12 @@
       ]
     },
     {
-      "id": 20,
+      "id": 24,
       "title": "Pod network \u00b7 eth0 across all containers",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 42,
+        "y": 59,
         "w": 12,
         "h": 7
       },
@@ -1397,12 +1786,12 @@
       ]
     },
     {
-      "id": 21,
+      "id": 25,
       "title": "Workload failures",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 49,
+        "y": 66,
         "w": 24,
         "h": 1
       },
@@ -1410,12 +1799,12 @@
       "panels": []
     },
     {
-      "id": 22,
+      "id": 26,
       "title": "Pod phases",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 50,
+        "y": 67,
         "w": 12,
         "h": 7
       },
@@ -1467,12 +1856,12 @@
       ]
     },
     {
-      "id": 23,
+      "id": 27,
       "title": "Container state",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 50,
+        "y": 67,
         "w": 12,
         "h": 7
       },
