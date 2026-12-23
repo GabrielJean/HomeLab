@@ -35,6 +35,80 @@ spec:
     prometheus-node-exporter:
       fullnameOverride: node-exporter
       hostNetwork: false
+      # Kubelet omits volume_stats for hostPath. Publish allocated blocks via
+      # the existing exporter, without a new listener or Kubernetes API access.
+      extraArgs:
+        - --collector.textfile.directory=/metrics
+      sidecarVolumeMount:
+        - name: pvc-metrics
+          mountPath: /metrics
+          readOnly: false
+      sidecarHostVolumeMounts:
+        - name: local-claims
+          hostPath: /var/local-path-provisioner
+          mountPath: /claims
+          readOnly: true
+      sidecars:
+        - name: pvc-usage
+          image: busybox:1.37.0
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              add: [DAC_READ_SEARCH]
+          resources:
+            requests: {cpu: 5m, memory: 8Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              # Write atomically and omit failed scans instead of publishing partial sizes.
+              metric() {
+                printf 'node_pvc_directory_used_bytes{namespace="%s",persistentvolumeclaim="%s"} %s\n' "$1" "$2" "$(($3 * 1024))"
+              }
+              local_claims() {
+                for dir in /claims/*/*; do
+                  [ ! -L "$(dirname "$dir")" ] && [ ! -L "$dir" ] && [ -d "$dir" ] || continue
+                  ns=$(basename "$(dirname "$dir")")
+                  claim=$(basename "$dir")
+                  case "$ns$claim" in *[!a-z0-9.-]*) continue ;; esac
+                  if size=$(du -skx "$dir" 2>/dev/null); then
+                    metric "$ns" "$claim" "$(echo "$size" | cut -f1)"
+                  else
+                    echo "Scan failed for $ns/$claim" >&2
+                  fi
+                done
+              }
+              vault_claims() {
+                # One traversal for Samba's root and the shared Plex media subtree.
+                if du -kx -d 1 /vault > /metrics/vault.tmp 2>/dev/null; then
+                  while read -r size path; do
+                    case "$path" in
+                      /vault) metric samba samba-vault-pvc "$size" ;;
+                      /vault/Medias)
+                        metric plex plex-medias-pvc "$size"
+                        metric plexapps medias-pvc "$size" ;;
+                    esac
+                  done < /metrics/vault.tmp
+                else
+                  echo "Vault scan failed" >&2
+                fi
+              }
+              if [ -d /vault/Medias ]; then
+                while true; do
+                  vault_claims > /metrics/vault.new
+                  mv /metrics/vault.new /metrics/vault.prom
+                  sleep 1800
+                done &
+              fi
+              while true; do
+                local_claims > /metrics/local.new
+                mv /metrics/local.new /metrics/local.prom
+                sleep 300
+              done
     kube-state-metrics:
       fullnameOverride: kube-state-metrics
     server:

@@ -23,3 +23,17 @@ resources:
   - ../base/windmill
   - ../base/zomboid
   - ../base/satisfactory
+
+# Only Home 1 mounts the VirtioFS Vault.
+patches:
+  - target:
+      kind: HelmRelease
+      name: prometheus
+    patch: |-
+      - op: add
+        path: /spec/values/prometheus-node-exporter/sidecarHostVolumeMounts/-
+        value:
+          name: vault-claims
+          hostPath: /var/mnt/vault
+          mountPath: /vault
+          readOnly: true
