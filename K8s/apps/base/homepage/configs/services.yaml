@@ -147,10 +147,10 @@
         description: Network-wide DNS filtering
         siteMonitor: http://192.168.15.5:3080
     - HomeAssistant:
-        href: http://192.168.15.11:8123
+        href: http://192.168.15.15:8123
         icon: home-assistant.png
         description: Smart home automation hub
-        siteMonitor: http://192.168.15.11:8123
+        siteMonitor: http://192.168.15.15:8123
     - Upsnap:
         href: https://upsnap.talos-2.gwebs.ca
         icon: upsnap.png

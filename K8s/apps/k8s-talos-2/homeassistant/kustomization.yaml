@@ -14,7 +14,6 @@ patches:
       metadata:
         name: homeassistant
       spec:
-        replicas: 0
         template:
           spec:
             nodeSelector:
