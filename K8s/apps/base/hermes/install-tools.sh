@@ -4,7 +4,7 @@ set -euo pipefail
 # renovate: datasource=github-releases depName=Azure/azure-cli
 AZURE_CLI_VERSION=2.94.1
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-KUBECTL_VERSION=v1.37.1
+KUBECTL_VERSION=v1.37.4
 # renovate: datasource=github-releases depName=int128/kubelogin
 KUBELOGIN_VERSION=v1.36.5
 # renovate: datasource=github-releases depName=helm/helm
