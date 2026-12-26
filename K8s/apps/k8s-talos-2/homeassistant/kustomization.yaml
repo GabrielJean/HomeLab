@@ -1,0 +1,33 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base/homeassistant
+
+patches:
+  - target:
+      kind: Deployment
+      name: homeassistant
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: homeassistant
+      spec:
+        replicas: 0
+        template:
+          spec:
+            nodeSelector:
+              kubernetes.io/hostname: talos-2
+            containers:
+              - name: homeassistant
+                securityContext:
+                  privileged: true
+                volumeMounts:
+                  - name: zigbee
+                    mountPath: /dev/ttyUSB0
+            volumes:
+              - name: zigbee
+                hostPath:
+                  path: /dev/ttyUSB0
+                  type: CharDevice

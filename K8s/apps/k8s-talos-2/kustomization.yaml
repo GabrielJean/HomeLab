@@ -8,3 +8,4 @@ resources:
   - termix
   - ../base/homepage
   - ../base/upsnap
+  - homeassistant
