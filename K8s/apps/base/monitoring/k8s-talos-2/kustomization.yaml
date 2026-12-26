@@ -3,3 +3,21 @@ kind: Kustomization
 resources:
   - kubelet-ca.yaml
   - prometheus-tailnet.yaml
+  - ../s2s
+patches:
+  - patch: |
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: healthchecks-s2s-tailscale
+        namespace: monitoring
+      spec:
+        jobTemplate:
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: ping
+                    env:
+                      - name: PEER_ADDRESS
+                        value: "192.168.10.15"

@@ -25,3 +25,11 @@ done
 ```
 
 Confirm that Healthchecks.io records recurring pings from each cluster. During a planned test, suspend one CronJob until the outage notification arrives, then resume it and verify the recovery notification.
+
+## Tailscale site-to-site heartbeat
+
+Each cluster runs `monitoring/healthchecks-s2s-tailscale` every minute. Talos-1 opens a TCP connection to `192.168.15.15:6443` and Talos-2 connects to `192.168.10.15:6443`. Both destinations use the Tailscale subnet routes. Each job posts its source and destination to the shared check and uses `/fail` if the TCP connection fails. If both jobs stop reporting, Healthchecks.io detects the missed pings.
+
+A success from either cluster can clear the shared check while the other probe is still failing. Review the ping history for the source cluster and compare with the individual cluster heartbeats when diagnosing a failure.
+
+Store the full ping URL for `K8s-S2S-Tailscale` in `gjtaloskv` as `healthchecks-k8s-s2s-tailscale-ping-url`. Set the check to a simple schedule with a one-minute period and a three-minute grace time, and assign the Pushover integration.

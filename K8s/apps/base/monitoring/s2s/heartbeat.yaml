@@ -1,0 +1,86 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: healthchecks-s2s-tailscale
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: azure-keyvault
+    kind: ClusterSecretStore
+  target:
+    name: healthchecks-s2s-tailscale
+    creationPolicy: Owner
+  data:
+    - secretKey: ping-url
+      remoteRef:
+        key: healthchecks-k8s-s2s-tailscale-ping-url
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: healthchecks-s2s-tailscale
+  namespace: monitoring
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 30
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 45
+      backoffLimit: 0
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            runAsGroup: 102
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: ping
+              image: curlimages/curl:8.18.0
+              command: [/bin/sh, -ec]
+              args:
+                - |
+                  probe_status=0
+                  endpoint=$PING_URL
+                  message="$CLUSTER_NAME reached $PEER_ADDRESS:6443 over Tailscale"
+                  if ! nc -n -z -w 5 "$PEER_ADDRESS" 6443; then
+                    probe_status=1
+                    endpoint="$PING_URL/fail"
+                    message="$CLUSTER_NAME could not reach $PEER_ADDRESS:6443 over Tailscale"
+                  fi
+                  echo "$message"
+
+                  response=$(curl -q --silent --fail --proto '=https' \
+                    --connect-timeout 5 --max-time 8 --retry 2 --retry-max-time 20 \
+                    --data-raw "$message" -- "$endpoint") || {
+                    echo "Healthchecks.io request failed" >&2
+                    exit 1
+                  }
+                  if [ "$response" != OK ]; then
+                    echo "Healthchecks.io did not accept the ping" >&2
+                    exit 1
+                  fi
+                  exit "$probe_status"
+              env:
+                - name: CLUSTER_NAME
+                  value: "${CLUSTER_NAME}"
+                - name: PING_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: healthchecks-s2s-tailscale
+                      key: ping-url
+              resources:
+                requests: {cpu: 5m, memory: 8Mi}
+                limits: {cpu: 100m, memory: 32Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
