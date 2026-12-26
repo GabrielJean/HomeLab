@@ -19,9 +19,6 @@
         _docker_apps_by_host:
           DNS-1:
             - { name: adguardhome, online: true }
-          Gaming-1:
-            - { name: satisfactory, online: false }
-            - { name: zomboid, restart: true, online: false }
 
     - name: Initialize docker_apps_by_host
       set_fact:
