@@ -328,6 +328,71 @@
       ],
       "allowedVersions": "/^v?1\\.37\\./",
       "automerge": false
+    },
+    {
+      "description": "Review utility image major upgrades and track the pinned base digests",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchFileNames": [
+        "K8s/images/*.Dockerfile"
+      ],
+      "pinDigests": true,
+      "automerge": false,
+      "schedule": [
+        "before 6am on saturday"
+      ]
+    },
+    {
+      "description": "Group tested utility base image updates for Saturday",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchFileNames": [
+        "K8s/images/*.Dockerfile"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pinDigest"
+      ],
+      "groupName": "Kubernetes utility base images",
+      "automerge": true,
+      "platformAutomerge": false,
+      "automergeSchedule": [
+        "before 6am on saturday"
+      ]
+    },
+    {
+      "description": "Promote tested HomeLab stable digests independently of other application updates",
+      "matchFileNames": [
+        "K8s/apps/base/hermes/deployment.yaml",
+        "K8s/apps/base/plexapps/torrents/deployment.yaml"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/gabrieljean/homelab-hermes",
+        "ghcr.io/gabrieljean/homelab-pia"
+      ],
+      "allowedVersions": "/^stable$/",
+      "matchDatasources": [
+        "docker"
+      ],
+      "groupName": "HomeLab utility image digests",
+      "groupSlug": "homelab-utility-digests",
+      "automerge": true,
+      "platformAutomerge": false,
+      "automergeSchedule": [
+        "before 6am on saturday"
+      ],
+      "schedule": [
+        "before 6am on saturday"
+      ]
     }
-  ]
+  ],
+  "dockerfile": {
+    "managerFilePatterns": [
+      "/^K8s/images/(pia|hermes)\\.Dockerfile$/"
+    ]
+  }
 }
