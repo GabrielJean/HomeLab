@@ -1,0 +1,56 @@
+name: Kubernetes utility image cleanup
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Delete expired image versions (otherwise preview only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  cleanup:
+    if: github.ref == 'refs/heads/main' && github.repository == 'GabrielJean/HomeLab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [pia, hermes]
+    # Share the publisher's lock so stable cannot move during cleanup.
+    concurrency:
+      group: utility-${{ matrix.tool }}-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: azure/setup-kubectl@v5
+      - name: Install verified Omni CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/siderolabs/omni/releases/download/v1.15.1/omnictl-linux-amd64 -o omnictl
+          echo '9341f9ff3f9b473d49894990d2495834ec9179313eec0934307f553bb3f3570e  omnictl' | sha256sum -c -
+          chmod 700 omnictl
+      - name: Issue short-lived inventory credentials
+        env:
+          OMNI_ENDPOINT: ${{ secrets.OMNI_ENDPOINT }}
+          OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
+        run: |
+          umask 077
+          "$RUNNER_TEMP/omnictl" kubeconfig "$RUNNER_TEMP/inventory" --merge=false \
+            --cluster k8s-talos-1 --force-context-name inventory@k8s-talos-1 \
+            --service-account --user ghcr-inventory --groups homelab:ghcr-inventory --ttl 10m
+      - name: Check live workloads and registry retention
+        env:
+          KUBECONFIG: ${{ runner.temp }}/inventory
+          GH_TOKEN: ${{ github.token }}
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+          TOOL: ${{ matrix.tool }}
+        run: |
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          python3 K8s/images/cleanup.py "$TOOL"
