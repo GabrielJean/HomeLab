@@ -46,11 +46,6 @@
         icon: prowlarr.png
         description: Torrent indexer proxy
         siteMonitor: https://prowlarr.talos-1.gwebs.ca
-    - Jackett:
-        href: https://jackett.talos-1.gwebs.ca
-        icon: jackett.png
-        description: Torrent indexer aggregation
-        siteMonitor: https://jackett.talos-1.gwebs.ca
     - Transmission:
         href: https://transmission.talos-1.gwebs.ca/transmission/web/
         icon: transmission.png

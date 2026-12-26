@@ -10,6 +10,5 @@ resources:
   - sonarr
   - radarr
   - prowlarr
-  - jackett
   - overseerr
   - flaresolverr

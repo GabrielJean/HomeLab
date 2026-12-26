@@ -116,7 +116,7 @@ flowchart LR
 - [x] **VirtioFS Storage on talos-1**: Attached the Proxmox VirtioFS `Vault` mapping and mounted it at `/var/mnt/vault` through Talos `ExternalVolumeConfig`.
 - [x] **In-Cluster Samba Service**: Deployed Samba on `k8s-talos-1`, mounting the VirtioFS volume and serving SMB on the node.
 - [x] **Developer Stack**: Migrated Gitea with SQLite and the Hermes AI agent gateway with Local Path storage.
-- [x] **Media Companion Stack (Part 1)**: Migrated the media request app, Prowlarr/Jackett, and FlareSolverr. The request app now runs [Seerr](apps/base/plexapps/overseerr/deployment.yaml) with the existing `overseerr` resource names and PVC.
+- [x] **Media Companion Stack (Part 1)**: Migrated the media request app, Prowlarr, and FlareSolverr. The request app now runs [Seerr](apps/base/plexapps/overseerr/deployment.yaml) with the existing `overseerr` resource names and PVC.
 - [x] **VPN & Download Stack**: Deployed Gluetun with qBittorrent and verified the kill switch and ZFS write path.
 - [x] **Media Companion Stack (Part 2)**: Migrated Sonarr and Radarr and validated hardlinking between downloads and library datasets.
 - [x] **Plex Media Server**: Configured NVIDIA extensions/GPU passthrough and mounted media storage through VirtioFS.
@@ -619,7 +619,7 @@ Migrate stateful services and media workloads onto `k8s-talos-1`:
 
 - **VirtioFS**: Enable Proxmox NUMA/shared memory as required, attach the `Vault` directory mapping, apply Talos `ExternalVolumeConfig`, and expose it with PV/PVC resources.
 - **Developer Stack**: Gitea with SQLite and Hermes AI gateway on `local-path`.
-- **Media Companions**: Seerr, Prowlarr/Jackett, FlareSolverr, Sonarr, and Radarr.
+- **Media Companions**: Seerr, Prowlarr, FlareSolverr, Sonarr, and Radarr.
 - **VPN & Downloads**: Gluetun with qBittorrent sidecar, mounted to the media dataset and protected by a verified kill switch.
 - **Plex**: NVIDIA system extensions, GPU passthrough, media mount, and NVENC validation.
 - **Samba**: Serve SMB shares from the in-cluster Samba workload using `vault-pv`.

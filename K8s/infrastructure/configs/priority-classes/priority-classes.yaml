@@ -41,5 +41,5 @@ metadata:
 value: 1000000
 preemptionPolicy: PreemptLowerPriority
 globalDefault: false
-description: "Background downloaders, scrapers, and batch tasks (Torrents, FlareSolverr, Jackett)."
+description: "Background downloaders, scrapers, and batch tasks (Torrents, FlareSolverr)."
 
