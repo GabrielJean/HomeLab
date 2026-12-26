@@ -295,6 +295,17 @@
       ]
     },
     {
+      "description": "Auto-merge minor and patch Omni CLI updates",
+      "matchPackageNames": [
+        "siderolabs/omni"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true
+    },
+    {
       "description": "Hold Talos Linux and Kubernetes version bumps for manual review",
       "matchPackageNames": [
         "siderolabs/talos",
