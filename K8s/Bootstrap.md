@@ -11,7 +11,7 @@ End-to-end operational guide for provisioning, bootstrapping, and operating the 
   - [1. Install CLI Tooling](#1-install-cli-tooling)
   - [2. Authenticate Omni CLI](#2-authenticate-omni-cli)
   - [3. Azure Infrastructure Setup](#3-azure-infrastructure-setup)
-- [Step-by-Step Bootstrap Walkthrough](#step-by-step-bootstrap-walkthrough-7-steps)
+- [Step-by-Step Bootstrap Walkthrough](#step-by-step-bootstrap-walkthrough)
   - [Step 1: Register Media Presets & Download ISO](#step-1-register-media-presets--download-iso)
   - [Step 2: Create & Boot the Proxmox VM](#step-2-create--boot-the-proxmox-vm)
   - [Step 3: Label Machine & Sync Omni Cluster Template](#step-3-label-machine--sync-omni-cluster-template)
@@ -77,15 +77,15 @@ End-to-end operational guide for provisioning, bootstrapping, and operating the 
 
 | Layer | Component | Role |
 | :--- | :--- | :--- |
-| **OS & Hardware** | **Talos Linux v1.14.4** | Immutable, API-driven Linux OS with schedulable single-node control plane |
+| **OS & Hardware** | **Talos Linux** | Immutable, API-driven Linux OS with schedulable single-node control plane |
 | **Management** | **Sidero Omni SaaS** | Machine registration, WireGuard SideroLink tunnels, OS lifecycle |
 | **Networking** | **Flannel CNI** | Host networking with native NetworkPolicies enabled |
-| **GitOps Engine** | **Flux CD v2.9.6** | Declarative state reconciliation directly from GitHub over HTTPS |
-| **Secrets Engine** | **External Secrets Operator v2.14.0** | 100% secretless Workload Identity federation with Azure Key Vault |
+| **GitOps Engine** | **Flux CD** | Declarative state reconciliation directly from GitHub over HTTPS |
+| **Secrets Engine** | **External Secrets Operator** | 100% secretless Workload Identity federation with Azure Key Vault |
 | **OIDC Discovery** | **Azure Blob Storage (`gjtalossa`)** | Hosts public cluster `.well-known/openid-configuration` & JWKS keys |
 | **Secret Store** | **Azure Key Vault (`gjtaloskv`)** | Cloud vault storing OIDC client secrets and sensitive identities |
-| **Dashboard** | **Headlamp v0.46.0** | In-cluster web dashboard with Entra ID SSO and pre-loaded Flux plugin |
-| **Ingress & TLS** | **Traefik v42.1.3 + Gateway API** | HostPort (80/443) entrypoint routing via Kubernetes Gateway API `HTTPRoute` |
+| **Dashboard** | **Headlamp** | In-cluster web dashboard with Entra ID SSO and pre-loaded Flux plugin |
+| **Ingress & TLS** | **Traefik + Gateway API** | HostPort (80/443) entrypoint routing via Kubernetes Gateway API `HTTPRoute` |
 | **Host Storage** | **Local Path Provisioner** | Host-path PVC storage provisioner under `/var/local-path-provisioner` |
 
 ---
@@ -96,7 +96,7 @@ End-to-end operational guide for provisioning, bootstrapping, and operating the 
 Run the automated tool installer to ensure `omnictl`, `kubectl`, `helm`, `flux`, and `k9s` are installed:
 
 ```bash
-cd /home/gabriel/HomeLab
+# From the repository root
 ./install-tools.sh
 ```
 
@@ -121,7 +121,7 @@ Ensure the following resources are active in Microsoft Azure:
 
 ---
 
-## Step-by-Step Bootstrap Walkthrough (8 Steps)
+## Step-by-Step Bootstrap Walkthrough
 
 ### Step 1: Register Media Presets & Download ISO
 
@@ -136,7 +136,7 @@ omnictl media download talos-1 --output ~/Downloads/
 omnictl media download talos-2 --output ~/Downloads/
 ```
 
-*Note: These presets automatically bundle the QEMU Guest Agent and VirtIO storage drivers.*
+Both presets include the QEMU Guest Agent. The media files specify the Talos version and enabled extensions.
 
 ---
 
@@ -263,6 +263,7 @@ In Azure Key Vault (`https://gjtaloskv.vault.azure.net/`) ➔ **Objects** ➔ **
 | :--- | :--- | :--- |
 | **`k8s-app-secret`** | *Client Secret Value from Entra ID* | Used by Headlamp (OIDC) and cert-manager (Azure DNS). *(Valid until Oct 23, 2028)*. |
 | **`headlamp-admin-email`** | *Admin email address* | Injected dynamically by Flux into Kubernetes RBAC (`oidc-admin` ClusterRoleBinding) so personal emails never appear in Git. |
+| **`azure-subscription-id`** | *Azure DNS subscription ID* | Injected by Flux into the cert-manager ClusterIssuers. |
 | **`pushover-token`** | *Pushover Application API Token* | API token generated for Flux in Pushover dashboard under "Your Applications". |
 | **`pushover-user-key`** | *Pushover User Key* | 30-character Pushover User Key to route notifications to your devices. |
 
@@ -270,13 +271,7 @@ In Azure Key Vault (`https://gjtaloskv.vault.azure.net/`) ➔ **Objects** ➔ **
 
 ### Step 7: Bootstrap Flux GitOps & Platform Stack
 
-Because the repository is public, **no SSH keys or GitHub tokens are required**. Platform controllers (`infra-controllers`) and configurations (`infra-configs`) use staged reconciliation with native server-side apply, eliminating manual CRD pre-installation.
-
-> [!IMPORTANT]
-> Ensure your working directory is the repository root:
-> ```bash
-> cd /home/gabriel/HomeLab
-> ```
+Flux pulls the public repository over HTTPS. From the repository root, install the Flux components before applying the cluster overlay. Flux then installs platform controllers and applies their configuration in stages.
 
 #### For Cluster 1 (`k8s-talos-1`):
 ```bash
@@ -298,7 +293,7 @@ kubectl --context admin@k8s-talos-2 apply -k K8s/clusters/k8s-talos-2
 
 **What happens automatically in staged order:**
 1. **Flux Root (`flux-system`)**: Starts up and pulls `https://github.com/GabrielJean/HomeLab.git` anonymously over HTTPS.
-2. **Stage 1 (`infra-controllers`)**: Reconciles CRD bundles and core operators with `serverSideApply: true` (Gateway API, cert-manager, External Secrets Operator, Traefik, Local Path Storage, Metrics Server, Tailscale, VolSync).
+2. **Stage 1 (`infra-controllers`)**: Reconciles CRD bundles and core operators using Flux's server-side apply (Gateway API, cert-manager, External Secrets Operator, Traefik, Local Path Storage, Metrics Server, Tailscale, VolSync).
 3. **Stage 2 (`infra-configs`)**: Once controllers are ready, reconciles `ClusterSecretStore`, `cluster-secrets` via Workload Identity, Let's Encrypt `ClusterIssuer`, wildcard TLS `Certificate`, dynamic RBAC, and Headlamp dashboard.
 4. **Stage 3 (`apps`)**: Reconciles cluster workloads under `K8s/apps/` with dependencies guaranteed.
 
@@ -330,7 +325,7 @@ kubectl --context admin@<cluster> get clusterrolebinding oidc-admin -o jsonpath=
 ```
 
 ### 4. Log Into Headlamp Web Dashboard
-- **Web UI**: Navigate to `https://headlamp.<cluster>.gwebs.ca` in your browser.
+- Open `https://headlamp.<cluster-domain>.gwebs.ca` using `talos-1` or `talos-2` as the cluster domain.
 - Click **Log in with Microsoft** and authenticate with your Entra ID credentials.
 - Full cluster visibility and a dedicated **Flux** GitOps sidebar tab will be available.
 
@@ -356,8 +351,7 @@ If authentication suddenly fails:
    - In Microsoft Entra ID App Registration ➔ **Certificates & secrets** ➔ **+ New client secret**.
    - Copy the value.
    - In Azure Key Vault (`gjtaloskv`) ➔ **Secrets** ➔ `k8s-app-secret` ➔ **+ New version** and paste the value.
-   - ESO will automatically sync the new secret within 1 hour (or run `kubectl annotate externalsecret -n headlamp headlamp-oidc force-sync=$(date +%s) --overwrite`).
-   - Restart Headlamp: `kubectl rollout restart deployment/headlamp -n headlamp`.
+   - Follow the [shared secret rotation runbook](infrastructure/controllers/external-secrets/README.md#secret-lifecycle-expiration--failure-runbook) to verify synchronization and restart affected deployments.
 
 ---
 
@@ -367,9 +361,9 @@ If authentication suddenly fails:
 | :--- | :--- | :--- |
 | **Sync Omni Template** | `omnictl cluster template sync -f K8s/Omni/clusters/k8s-talos-1.yaml` | `omnictl cluster template sync -f K8s/Omni/clusters/k8s-talos-2.yaml` |
 | **Fetch Kubeconfig** | `omnictl kubeconfig -c k8s-talos-1 --service-account --user admin --force-context-name admin@k8s-talos-1 --force` | `omnictl kubeconfig -c k8s-talos-2 --service-account --user admin --force-context-name admin@k8s-talos-2 --force` |
-| **Bootstrap GitOps** | `kubectl apply -f K8s/clusters/k8s-talos-1/flux-system/gotk-components.yaml && kubectl apply -k K8s/clusters/k8s-talos-1` | `kubectl apply -f K8s/clusters/k8s-talos-2/flux-system/gotk-components.yaml && kubectl apply -k K8s/clusters/k8s-talos-2` |
-| **Check Secrets Sync** | `kubectl get externalsecrets -A` | `kubectl get externalsecrets -A` |
-| **Get Breakglass Token** | `kubectl -n headlamp get secret headlamp-breakglass-token -o jsonpath='{.data.token}' \| base64 -d` | *(Same command on context)* |
+| **Bootstrap GitOps** | [Cluster 1 bootstrap commands](#for-cluster-1-k8s-talos-1) | [Cluster 2 bootstrap commands](#for-cluster-2-k8s-talos-2) |
+| **Check Secrets Sync** | `kubectl --context admin@k8s-talos-1 get externalsecrets -A` | `kubectl --context admin@k8s-talos-2 get externalsecrets -A` |
+| **Get Breakglass Token** | [Breakglass runbook](#emergency-breakglass-token-offline--recovery) using `admin@k8s-talos-1` | [Breakglass runbook](#emergency-breakglass-token-offline--recovery) using `admin@k8s-talos-2` |
 | **Deploy Any Workload** | Commit & push to `main` | Commit & push to `main` |
 
 ---
@@ -382,11 +376,11 @@ If authentication suddenly fails:
   * [`K8s/Omni/README.md`](Omni/README.md) — Machine classes, media presets, site routing patches, and Omni cluster templates.
   * [`K8s/clusters/README.md`](clusters/README.md) — Independent Flux cluster overlays, dynamic substitutions, and root synchronization.
 * **Platform Infrastructure Guides (`infrastructure/`)**:
-  * [`K8s/infrastructure/external-secrets/README.md`](infrastructure/external-secrets/README.md) — External Secrets Operator, Azure Key Vault, Workload Identity federation, and renewal runbook.
-  * [`K8s/infrastructure/headlamp/README.md`](infrastructure/headlamp/README.md) — Headlamp web dashboard, Microsoft Entra ID OIDC SSO, and breakglass recovery.
-  * [`K8s/infrastructure/traefik/README.md`](infrastructure/traefik/README.md) — Traefik ingress & Gateway API controller routing host ports 80/443.
-  * [`K8s/infrastructure/gateway-api/README.md`](infrastructure/gateway-api/README.md) — Kubernetes Gateway API CRDs and listeners.
-  * [`K8s/infrastructure/metrics-server/README.md`](infrastructure/metrics-server/README.md) — Metrics Server deployment for pod resource utilization.
-  * [`K8s/infrastructure/storage/local-path/README.md`](infrastructure/storage/local-path/README.md) — Local Path Provisioner host-path storage class.
+  * [`K8s/infrastructure/controllers/external-secrets/README.md`](infrastructure/controllers/external-secrets/README.md) — External Secrets Operator, Azure Key Vault, Workload Identity federation, and renewal runbook.
+  * [`K8s/infrastructure/configs/headlamp/README.md`](infrastructure/configs/headlamp/README.md) — Headlamp web dashboard, Microsoft Entra ID OIDC SSO, and breakglass recovery.
+  * [`K8s/infrastructure/controllers/traefik/README.md`](infrastructure/controllers/traefik/README.md) — Traefik ingress & Gateway API controller routing host ports 80/443.
+  * [`K8s/infrastructure/controllers/gateway-api/README.md`](infrastructure/controllers/gateway-api/README.md) — Kubernetes Gateway API CRDs and listeners.
+  * [`K8s/infrastructure/controllers/metrics-server/README.md`](infrastructure/controllers/metrics-server/README.md) — Metrics Server deployment for pod resource utilization.
+  * [`K8s/infrastructure/controllers/local-path/README.md`](infrastructure/controllers/local-path/README.md) — Local Path Provisioner host-path storage class.
 * **Application Workloads (`apps/`)**:
   * [`K8s/apps/`](apps/) — Workload manifests separated into shared templates (`base/`) and cluster overlays (`k8s-talos-1/`, `k8s-talos-2/`).

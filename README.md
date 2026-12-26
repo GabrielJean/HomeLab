@@ -2,7 +2,7 @@
 
 > A personal infrastructure lab for learning how self-hosted services, automation, observability, networking, and reliable deployments fit together.
 
-This repository documents and automates my homelab environment. It is not intended to be a turnkey deployment guide or a shared operations manual. Configuration is deliberately presented at a high level: private infrastructure details, credentials, addresses, domains, and inventory data are excluded.
+This repository documents and automates my homelab environment. The public manifests contain the configuration Flux needs to reconcile both clusters. Credentials, private inventory values, and personal identities are supplied through external secret stores or encrypted files.
 
 ---
 
@@ -28,12 +28,14 @@ This repository documents and automates my homelab environment. It is not intend
 
 ## Overview
 
-HomeLab is a practical platform for building experience with the systems that support real applications after they leave a developer's laptop. The environment combines virtual machines, Docker Compose workloads, Ansible automation, monitoring, network-facing services, and CI/CD workflows.
+HomeLab is a practical platform for building experience with the systems that support real applications after they leave a developer's laptop. The environment combines Talos Kubernetes, virtual machines, Docker Compose workloads, Ansible, monitoring, and CI/CD workflows.
 
-The project emphasizes repeatability over one-off configuration. Application definitions live in version control, deployments are performed through Ansible, and routine updates are automated through GitHub Actions.
+The project emphasizes repeatability. Flux deploys Kubernetes workloads from Git to two independent Talos clusters. Ansible configures Ubuntu VMs and deploys the remaining Docker Compose workloads. GitHub Actions validates Kubernetes changes and runs Omni and Ansible deployments for matching changes.
 
 ```text
 Source control
+    |
+    +--> Flux CD ------------> Talos Kubernetes clusters
     |
     +--> Ansible automation ---> virtual machines ---> Docker Compose services
     |
@@ -47,11 +49,11 @@ Metrics  ---> monitoring stack -------> dashboards
 
 | Area | Implementation |
 | --- | --- |
-| Compute platform | Virtualized service hosts running a mix of application, network, storage, media, and utility workloads. |
-| Configuration management | Ansible playbooks that bootstrap hosts, deploy container stacks, perform maintenance, and handle reachability gracefully. |
-| Container platform | Independent Docker Compose projects for each service, enabling focused changes and isolated configuration. |
-| Deployment automation | GitHub Actions detects changed application directories and deploys only the affected workloads when possible. |
-| Observability | Container and proxy metrics feed a monitoring stack and dashboards for service visibility. |
+| Compute platform | Proxmox VMs, including two independent single-node Talos Kubernetes clusters managed through Sidero Omni. |
+| Configuration management | Flux reconciles Kubernetes manifests. Ansible provisions Ubuntu hosts and deploys Docker Compose stacks. |
+| Container platform | Kustomize bases with per-cluster workload overlays, plus standalone Compose projects for services on Ubuntu VMs. |
+| Deployment automation | GitHub Actions validates Kustomize and Omni templates, synchronizes Omni changes, and scopes Docker deployments by changed application when possible. |
+| Observability | Prometheus collects metrics in both clusters. Grafana on `k8s-talos-1` queries both, and Flux sends reconciliation error notifications through Pushover. |
 | Network services | Reverse proxy, DNS filtering, dynamic DNS, and private-network access support the self-hosted applications. |
 | Data services | Storage, media, and host-maintenance configuration are captured alongside the application infrastructure. |
 
@@ -60,10 +62,11 @@ Metrics  ---> monitoring stack -------> dashboards
 | Category | Technologies |
 | --- | --- |
 | Virtualization | Proxmox-based virtual machine infrastructure |
+| Kubernetes | Talos Linux, Sidero Omni, Flux CD, Kustomize, and Helm |
 | Automation | Ansible and YAML playbooks |
 | Containers | Docker Engine and Docker Compose |
 | Continuous delivery | GitHub Actions |
-| Monitoring | Prometheus, Grafana, and cAdvisor |
+| Monitoring | Prometheus, Grafana, node-exporter, kube-state-metrics, and kubelet/cAdvisor metrics |
 | Networking | Traefik, AdGuard Home, private-network connectivity, and dynamic DNS tooling |
 | Storage and maintenance | NAS services, SMART monitoring, scheduled tasks, and filesystem snapshot configuration |
 | Self-hosted applications | Media, home automation, developer tools, dashboards, document processing, game servers, and administrative services |
@@ -72,17 +75,17 @@ Metrics  ---> monitoring stack -------> dashboards
 
 | Path | Description |
 | --- | --- |
+| [`AGENTS.md`](AGENTS.md) | Working instructions and local validation commands for Kubernetes and Ansible. |
 | `K8s/` | Declarative GitOps infrastructure for Talos Linux Kubernetes clusters with Flux CD, Gateway API, Headlamp, and External Secrets Operator (Azure Workload Identity). See [`K8s/Bootstrap.md`](K8s/Bootstrap.md) for the end-to-end setup guide. |
-| `Ansible/` | The automation layer. Playbooks describe host setup, Docker application deployment, updates, networking, storage, and media-related configuration. |
+| `Ansible/` | Ubuntu VM baseline, Docker Compose deployment, and a Tailscale router playbook. |
 | `Ansible/roles/` | Reusable Ansible tasks for reachability checks, Docker installation, Compose deployment, and deployment cleanup. |
 | `Docker/` | Self-contained Docker Compose projects. Each application owns its Compose definition and non-sensitive supporting configuration. |
-| `.github/workflows/` | CI/CD workflows for selective Docker deployment and scheduled operating-system updates. |
-| `etc/` | Version-controlled host configuration for services such as file sharing, monitoring, snapshotting, and scheduled jobs. |
+| `.github/workflows/` | Kubernetes validation, Omni synchronization, selective Docker deployment, and Ubuntu baseline provisioning. |
 | `Archives/` | Historical infrastructure experiments and retired configuration retained for reference. |
 
 ## Documentation Index (Table of Contents)
 
-A complete index of all documentation files across this repository:
+Start here for architecture and operational guides. Workloads with their own runbooks keep them beside their manifests.
 
 ### Kubernetes Infrastructure & Operations (`K8s/`)
 
@@ -92,17 +95,16 @@ A complete index of all documentation files across this repository:
   * [`K8s/Omni/README.md`](K8s/Omni/README.md) — **Sidero Omni Operations**: Machine classes, declarative media presets, site routing patches, and Omni cluster templates.
   * [`K8s/clusters/README.md`](K8s/clusters/README.md) — **Multi-Cluster GitOps**: Flux CD architecture, independent cluster overlays, and secretless variable substitution.
 * **Platform Infrastructure Components (`K8s/infrastructure/`)**:
-  * [`K8s/infrastructure/external-secrets/README.md`](K8s/infrastructure/external-secrets/README.md) — **External Secrets Operator**: Azure Key Vault integration, secretless Workload Identity federation, secret registry, and expiration runbook.
-  * [`K8s/infrastructure/headlamp/README.md`](K8s/infrastructure/headlamp/README.md) — **Headlamp Dashboard**: Kubernetes web UI, Microsoft Entra ID OIDC SSO, Gateway API routing, and breakglass recovery.
-  * [`K8s/infrastructure/traefik/README.md`](K8s/infrastructure/traefik/README.md) — **Traefik Ingress**: Gateway API controller, HostPort 80/443 entrypoints, and cross-namespace routing.
-  * [`K8s/infrastructure/gateway-api/README.md`](K8s/infrastructure/gateway-api/README.md) — **Kubernetes Gateway API**: Standard Gateway API CRDs and Gateway listener specifications.
-  * [`K8s/infrastructure/metrics-server/README.md`](K8s/infrastructure/metrics-server/README.md) — **Metrics Server**: In-cluster resource metrics for `kubectl top` and horizontal scaling.
-  * [`K8s/infrastructure/storage/local-path/README.md`](K8s/infrastructure/storage/local-path/README.md) — **Local Path Provisioner**: Host-path dynamic storage class configuration.
+  * [External Secrets Operator](K8s/infrastructure/controllers/external-secrets/README.md) covers Azure Key Vault, Workload Identity federation, and rotation.
+  * [Headlamp](K8s/infrastructure/configs/headlamp/README.md) covers Entra ID sign-in, routing, and breakglass recovery.
+  * [Traefik](K8s/infrastructure/controllers/traefik/README.md) and [Gateway API](K8s/infrastructure/controllers/gateway-api/README.md) cover ingress, listeners, and cross-namespace routing.
+  * [Metrics Server](K8s/infrastructure/controllers/metrics-server/README.md) covers in-cluster resource metrics for `kubectl top` and horizontal scaling.
+  * [Local Path Provisioner](K8s/infrastructure/controllers/local-path/README.md) covers the default storage class and node-local volumes.
+* [Home Assistant](K8s/apps/base/homeassistant/README.md) covers the Talos 2 deployment, Zigbee device, persistent data, and Docker rollback.
 
 ### Docker & Host Workloads (`Docker/`)
 
-* [`Docker/homeassistant/README-zigbee-usb.md`](Docker/homeassistant/README-zigbee-usb.md) — **Home Assistant Zigbee USB**: Hardware passthrough and device mapping guide for Zigbee coordinators.
-* [`Docker/plex/scripts/README.md`](Docker/plex/scripts/README.md) — **Plex Maintenance Scripts**: Helper scripts for Plex media server management.
+* [Home Assistant Compose rollback](Docker/homeassistant/README-zigbee-usb.md) covers the Zigbee device alias on the Ubuntu Docker VM.
 
 ### Archives & Retired Experiments (`Archives/`)
 
@@ -110,7 +112,9 @@ A complete index of all documentation files across this repository:
 
 ## Deployment Design
 
-The deployment model is intentionally simple:
+Each cluster reconciles its own Flux entrypoint. Shared controllers install first, followed by platform configuration and the workloads selected by the cluster's app overlay. Talos and Kubernetes lifecycle changes use Omni templates and media presets. See the [Flux operations guide](K8s/clusters/README.md) and [Omni workflow](.github/workflows/omni-gitops.yml).
+
+For Docker Compose workloads, Ansible follows the site playbooks:
 
 1. Each application is defined in its own directory under `Docker/`.
 2. An Ansible playbook maps application stacks to their intended host groups.
@@ -130,7 +134,7 @@ The deployment workflow is designed to reduce unnecessary changes:
 4. Broad or shared changes fall back to a full deployment for safety.
 5. Jobs connect through the private network, unlock the encrypted inventory at run time, and execute the matching Ansible playbook.
 
-Scheduled automation also applies operating-system updates through Ansible. This separates application delivery from routine host maintenance while keeping both processes version-controlled.
+The [Ubuntu baseline workflow](.github/workflows/pve-ubuntu-base.yml) runs on matching pushes to `main` and can be dispatched manually with a host limit and check mode. The baseline configures `unattended-upgrades` on the managed Ubuntu VMs.
 
 ## Engineering Decisions
 
@@ -148,7 +152,7 @@ The CI workflow detects changed application directories and limits deployments a
 
 ### Observability by Default
 
-Metrics collection is treated as part of the platform rather than an afterthought. Application hosts include baseline container metrics, with dashboards and monitoring services providing a consolidated view of the environment.
+Both cluster overlays include [Prometheus](K8s/apps/base/monitoring/prometheus.yaml) and its exporters. [Grafana](K8s/apps/base/monitoring/grafana/) runs on `k8s-talos-1`. The [migration plan](K8s/PLAN.md) tracks the remaining alerting and logging work.
 
 ### Secrets Outside Source Control
 
@@ -171,8 +175,7 @@ This is a personal learning and experimentation environment. It may contain inte
 To protect the environment, this repository and README do not publish:
 
 - Credentials, tokens, private keys, certificates, or vault passwords.
-- Host addresses, internal DNS names, network topology, or management endpoints.
-- Private service URLs, personal data, media metadata, or deployment logs.
+- Private inventory values, personal data, media metadata, or deployment logs.
 - Unredacted environment files or infrastructure inventory values.
 
 ## Selected Services

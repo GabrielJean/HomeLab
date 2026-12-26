@@ -99,14 +99,16 @@ This subsystem provides **100% secretless GitOps**: no static API keys, service 
 ## Directory Structure
 
 ```text
-infrastructure/external-secrets/
-├── README.md                      # Operational and architecture guide
-├── namespace.yaml                 # Dedicated 'external-secrets' namespace
-├── helmrepository.yaml            # Official ESO Helm repository (charts.external-secrets.io)
-├── helmrelease.yaml               # HelmRelease (v2.14.0, Workload Identity annotations)
-├── cluster-secret-store.yaml      # ClusterSecretStore 'azure-keyvault' (WorkloadIdentity)
-├── cluster-secrets.yaml           # ExternalSecret syncing admin email to 'flux-system'
-└── kustomization.yaml             # Kustomize entrypoint bundling all manifests
+K8s/infrastructure/
+├── controllers/external-secrets/
+│   ├── namespace.yaml
+│   ├── helmrepository.yaml
+│   ├── helmrelease.yaml           # Operator with Workload Identity annotations
+│   └── kustomization.yaml
+└── configs/external-secrets/
+    ├── cluster-secret-store.yaml  # ClusterSecretStore 'azure-keyvault'
+    ├── cluster-secrets.yaml       # Flux substitution values from Key Vault
+    └── kustomization.yaml
 ```
 
 ---
@@ -117,7 +119,7 @@ The following secrets must exist in Azure Key Vault (`https://gjtaloskv.vault.az
 
 | Secret Name in Key Vault | Target Kubernetes Secret | Target Namespace | Expiration | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
-| **`k8s-app-secret`** | `headlamp-oidc` / `azure-dns-secret` | `headlamp` / `cert-manager` | **Oct 23, 2028** | Client secret for Entra ID app `e1d55ddd...` used by Headlamp backend (OIDC) and cert-manager (Azure DNS ACME solver). |
+| **`k8s-app-secret`** | `headlamp-oidc`, `azure-dns-secret`, `dns-updater-azure-secret`, `grafana-oidc`, `hermes-secrets` | `headlamp`, `cert-manager`, `dns-updater`, `monitoring`, `hermes` | **Oct 23, 2028** | Shared Entra application client secret for OIDC and Azure DNS access. |
 | **`headlamp-admin-email`** | `cluster-secrets` (`OIDC_ADMIN_EMAIL`) | `flux-system` | Never | Admin email address injected dynamically into Kubernetes RBAC (`oidc-admin` ClusterRoleBinding) so personal emails never appear in Git. |
 | **`azure-subscription-id`** | `cluster-secrets` (`AZURE_SUBSCRIPTION_ID`) | `flux-system` | Never | Azure Subscription GUID where Resource Group `GJ-DNS-RG` and DNS Zone `gwebs.ca` reside, dynamically substituted into ClusterIssuers. |
 | **`hermes-azure-foundry-api-key`** | `hermes-secrets` (`AZURE_OPENAI_API_KEY`) | `hermes` | User managed | API key for Azure AI Foundry / Azure OpenAI models used by Hermes Agent. |
@@ -157,8 +159,8 @@ The following secrets must exist in Azure Key Vault (`https://gjtaloskv.vault.az
    3. Copy the new secret **Value**.
    4. Open **Azure Key Vault** (`gjtaloskv`) ➔ **Secrets** ➔ `k8s-app-secret` ➔ **+ New version**.
    5. Paste the new secret value and click **Create**.
-   6. ESO automatically detects and updates the Kubernetes Secret (or run `kubectl annotate externalsecret -n headlamp headlamp-oidc force-sync=$(date +%s) --overwrite`).
-   7. Restart the Headlamp pod: `kubectl rollout restart deployment/headlamp -n headlamp`.
+   6. Verify synchronization for the consuming ExternalSecrets in both clusters. To force a Headlamp sync on cluster 1, run `kubectl --context admin@k8s-talos-1 -n headlamp annotate externalsecret headlamp-oidc force-sync=$(date +%s) --overwrite`.
+   7. Restart deployments that read the rotated credential at startup and verify their sign-in or DNS operations. For Headlamp on cluster 1, run `kubectl --context admin@k8s-talos-1 -n headlamp rollout restart deployment/headlamp`.
 
 ---
 
@@ -167,7 +169,7 @@ The following secrets must exist in Azure Key Vault (`https://gjtaloskv.vault.az
 To guarantee that private user identities and emails never touch Git, this cluster uses Flux's post-build variable substitution powered by External Secrets:
 
 1. **Secret Synchronization**:
-   [`cluster-secrets.yaml`](cluster-secrets.yaml) synchronizes `headlamp-admin-email` from Key Vault into Secret `cluster-secrets` in the `flux-system` namespace:
+   [`cluster-secrets.yaml`](../../configs/external-secrets/cluster-secrets.yaml) maps the admin identity and Azure subscription ID into Secret `cluster-secrets` in `flux-system`.
    ```yaml
    apiVersion: external-secrets.io/v1
    kind: ExternalSecret
@@ -184,20 +186,24 @@ To guarantee that private user identities and emails never touch Git, this clust
        - secretKey: OIDC_ADMIN_EMAIL
          remoteRef:
            key: headlamp-admin-email
+       - secretKey: AZURE_SUBSCRIPTION_ID
+         remoteRef:
+           key: azure-subscription-id
    ```
 
 2. **Flux Kustomization PostBuild Substitution**:
-   In `K8s/clusters/k8s-talos-1/infrastructure.yaml` and `k8s-talos-2/infrastructure.yaml`:
+   Both `infra-configs` Kustomizations load the substitution Secret. The example uses the [cluster 1 configuration](../../../clusters/k8s-talos-1/infra-configs.yaml).
    ```yaml
    apiVersion: kustomize.toolkit.fluxcd.io/v1
    kind: Kustomization
    metadata:
-     name: infrastructure
+     name: infra-configs
      namespace: flux-system
    spec:
      postBuild:
        substitute:
-         CLUSTER_NAME: talos-1
+         CLUSTER_NAME: k8s-talos-1
+         CLUSTER_DOMAIN: talos-1
        substituteFrom:
          - kind: Secret
            name: cluster-secrets
@@ -205,7 +211,7 @@ To guarantee that private user identities and emails never touch Git, this clust
    ```
 
 3. **Manifest Injection**:
-   In [`K8s/infrastructure/headlamp/oidc-rbac.yaml`](../headlamp/oidc-rbac.yaml):
+   Headlamp's [`oidc-rbac.yaml`](../../configs/headlamp/oidc-rbac.yaml) uses the administrator identity.
    ```yaml
    subjects:
      - kind: User

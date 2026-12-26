@@ -44,11 +44,11 @@ Headlamp provides a clean, extensible, multi-cluster web dashboard for monitorin
 | :--- | :--- | :--- |
 | **Project** | [kubernetes-sigs/headlamp](https://github.com/kubernetes-sigs/headlamp) | Official Kubernetes SIG UI dashboard |
 | **Helm Chart** | `headlamp` (`0.46.0`) | Repository: `https://kubernetes-sigs.github.io/headlamp/` |
-| **App Version** | `v0.46.0` | Latest stable release |
+| **App Version** | `v0.46.0` | Version corresponding to the pinned chart |
 | **Container Image** | `ghcr.io/headlamp-k8s/headlamp:v0.46.0` | Multi-arch Linux container image |
 | **Flux Plugin Image** | `ghcr.io/headlamp-k8s/headlamp-plugin-flux:v0.7.0` | Pre-loaded via initContainer |
 | **Namespace** | `headlamp` | Dedicated platform namespace |
-| **Routing** | `headlamp.${CLUSTER_NAME}.gwebs.ca` | Kubernetes Gateway API `HTTPRoute` attached to `traefik-gateway` |
+| **Routing** | `headlamp.${CLUSTER_DOMAIN}.gwebs.ca` | Kubernetes Gateway API `HTTPRoute` attached to `traefik-gateway` |
 | **Authentication** | Microsoft Entra ID (Azure AD) OIDC SSO | With `headlamp-breakglass` ServiceAccount fallback token |
 
 ---
@@ -56,7 +56,7 @@ Headlamp provides a clean, extensible, multi-cluster web dashboard for monitorin
 ## Directory Structure
 
 ```text
-infrastructure/headlamp/
+K8s/infrastructure/configs/headlamp/
 ├── README.md                      # Documentation & operational guide
 ├── namespace.yaml                 # Dedicated 'headlamp' namespace
 ├── helmrepository.yaml            # Official Headlamp Helm repository
@@ -172,7 +172,7 @@ Headlamp loads all managed clusters from a secret volume mounted at `/home/headl
        context:
          cluster: k8s-talos-2
          user: oidc
-   current-context: k8s-${CLUSTER_NAME:=talos-1}
+   current-context: ${CLUSTER_NAME:=k8s-talos-1}
    users:
      - name: oidc
        user:
@@ -185,7 +185,7 @@ Headlamp loads all managed clusters from a secret volume mounted at `/home/headl
              scope: "openid,profile,email,offline_access"
    ```
 3. **Prevention of `AADSTS7000218`**: Microsoft Entra ID Web applications are confidential clients. When Headlamp attempts background token refresh or authorization code redemption for kubeconfig contexts, it requires `client-secret` within `users[].user.auth-provider.config`. Templating the secret via ESO provides the required credentials without committing any secrets to Git.
-4. **Dynamic Context Resolution**: Flux CD substitutes `${CLUSTER_NAME}` at deployment time (`talos-1` on cluster 1, `talos-2` on cluster 2). This ensures that each Headlamp pod defaults to its local cluster while retaining the remote cluster in its context registry.
+4. **Dynamic Context Resolution**: Flux CD substitutes `${CLUSTER_NAME}` at deployment time (`k8s-talos-1` on cluster 1, `k8s-talos-2` on cluster 2). This ensures that each Headlamp pod defaults to its local cluster while retaining the remote cluster in its context registry.
 
 ---
 
@@ -201,10 +201,10 @@ In a multi-cluster setup with an external kubeconfig, this results in:
 ```yaml
 config:
   inCluster: true
-  inClusterContextName: "k8s-${CLUSTER_NAME:=talos-1}"
+  inClusterContextName: "${CLUSTER_NAME:=k8s-talos-1}"
 ```
 
-By explicitly declaring `inClusterContextName: "k8s-${CLUSTER_NAME:=talos-1}"`:
+By explicitly declaring `inClusterContextName: "${CLUSTER_NAME:=k8s-talos-1}"`:
 1. Headlamp associates the in-cluster pod identity directly with the matching kubeconfig context (`k8s-talos-1` on cluster 1, `k8s-talos-2` on cluster 2).
 2. The phantom `main` entry is eliminated from the cluster dropdown.
 3. Both clusters in the UI are cleanly named and use consistent OIDC authentication.
@@ -233,7 +233,7 @@ Headlamp includes native token broadcasting functionality configured via:
 
 ### Cross-Cluster Network Routing & Tailscale Site-to-Site
 
-All cross-cluster API communications occur exclusively over private network infrastructure routed through dedicated Tailscale subnet router VMs on each site:
+Headlamp uses each cluster's private API endpoint. The Talos Tailscale gateways route cross-site traffic.
 
 | Cluster | Local Subnet | Control Plane VIP | Local Tailscale Gateway | Routing Enforcement |
 | :--- | :--- | :--- | :--- | :--- |
@@ -243,7 +243,7 @@ All cross-cluster API communications occur exclusively over private network infr
 #### Routing & Transit Architecture:
 1. **In-Cluster Standalone Tailscale Gateways**:
    - Each cluster hosts a dedicated single-replica standalone Tailscale router with `hostNetwork: true` deployed directly on the Talos control-plane node (`192.168.10.15` on Home 1, `192.168.15.15` on Home 2) via GitOps ([`K8s/infrastructure/configs/tailscale/`](../tailscale/)).
-   - Subnet routers advertise their local LAN (`--advertise-routes=192.168.10.0/24` and `--advertise-routes=192.168.15.0/24`), accept remote subnet routes (`--accept-routes`), and disable SNAT (`--snat-subnet-routes=false`) to preserve client source IPs.
+   - Subnet routers advertise their local LAN (`--advertise-routes=192.168.10.0/24` and `--advertise-routes=192.168.15.0/24`), accept remote subnet routes (`--accept-routes`), and enable subnet SNAT (`--snat-subnet-routes=true`).
    - Talos nodes enable IP forwarding (`net.ipv4.ip_forward=1`), loose rp_filter (`net.ipv4.conf.all.rp_filter=2`), and automatic TCP MSS clamping on `tailscale0` via Tailscale.
 
 2. **Talos Native On-Node Routing**:
@@ -258,7 +258,7 @@ All cross-cluster API communications occur exclusively over private network infr
 #### Network Security Safeguards:
 - **Zero Public Exposure**: Neither cluster's `kube-apiserver` (port 6443) is exposed to the public internet, public DNS, or WAN port forwarding.
 - **End-to-End Encrypted Tailscale Transit**: Traffic between `192.168.10.15` and `192.168.15.15` is authenticated and encrypted end-to-end via Tailscale's encrypted WireGuard-based mesh protocol.
-- **Cryptographic Trust**: Each cluster's root CA certificate is embedded directly into the kubeconfig (`certificate-authority-data`), guaranteeing strict TLS mutual verification and preventing man-in-the-middle attacks across the inter-site link.
+- **Cryptographic Trust**: Each cluster's root CA certificate is embedded directly into the kubeconfig (`certificate-authority-data`), which lets Headlamp verify the remote API server over TLS.
 
 ---
 
@@ -400,7 +400,7 @@ sequenceDiagram
 
 Talos v1.14+ manages API server authentication through modular `KubeAuthenticationConfig` documents rather than legacy `--oidc-*` CLI flags.
 
-Configured in [`K8s/Omni/clusters/patches/oidc-azure-ad.yaml`](../../Omni/clusters/patches/oidc-azure-ad.yaml):
+Configured in [`K8s/Omni/clusters/patches/oidc-azure-ad.yaml`](../../../Omni/clusters/patches/oidc-azure-ad.yaml):
 
 ```yaml
 apiVersion: v1alpha1
@@ -428,7 +428,7 @@ configuration:
 
 ## Workload Identity Federation & Azure Key Vault
 
-Headlamp's OIDC credentials and administrator identity are decoupled from Git using the [External Secrets Operator](../external-secrets/README.md) and Microsoft Entra Workload Identity Federation:
+Headlamp's OIDC credentials and administrator identity are decoupled from Git using the [External Secrets Operator](../../controllers/external-secrets/README.md) and Microsoft Entra Workload Identity Federation:
 
 1. **Headlamp Backend Token Exchange**:
    When Microsoft redirects to `/oidc-callback`, the backend completes the token exchange using `OIDC_CLIENT_SECRET`, injected from Secret `headlamp-oidc` synced from Azure Key Vault by ESO.
@@ -471,7 +471,7 @@ Paste this token into the Headlamp login page to regain full administrative cont
   ```yaml
   env:
     - name: OIDC_CALLBACK_URL
-      value: "https://headlamp.${CLUSTER_NAME:=talos-1}.gwebs.ca/oidc-callback"
+      value: "https://headlamp.${CLUSTER_DOMAIN:=talos-1}.gwebs.ca/oidc-callback"
   ```
 
 ### 2. `Authentication: The cluster did not accept your sign-in.`
@@ -517,7 +517,7 @@ Paste this token into the Headlamp login page to regain full administrative cont
 
 - **Symptom**: The Headlamp cluster switcher displays three clusters: `main`, `k8s-talos-1`, and `k8s-talos-2`. The `main` context either fails authentication or uses the in-pod ServiceAccount instead of OIDC.
 - **Root Cause**: By default, Headlamp automatically generates an in-cluster context named `main` using in-pod ServiceAccount credentials. When an external kubeconfig is mounted without specifying an in-cluster context name mapping, Headlamp adds `main` as an unmapped extra context.
-- **Fix**: In [`helmrelease.yaml`](helmrelease.yaml), ensure both `config.inCluster: true` and `config.inClusterContextName: "k8s-${CLUSTER_NAME:=talos-1}"` are configured. This explicitly maps the in-cluster environment to the matching kubeconfig context, removing the phantom `main` entry.
+- **Fix**: In [`helmrelease.yaml`](helmrelease.yaml), ensure both `config.inCluster: true` and `config.inClusterContextName: "${CLUSTER_NAME:=k8s-talos-1}"` are configured. This explicitly maps the in-cluster environment to the matching kubeconfig context, removing the phantom `main` entry.
 
 ---
 
@@ -529,5 +529,5 @@ Paste this token into the Headlamp login page to regain full administrative cont
 | **Least-Privilege Pod Execution** | Container runs non-root as UID `100` (`runAsNonRoot: true`, `privileged: false`), with all Linux capabilities dropped (`drop: ["ALL"]`) in both init and app containers. | `kubectl get pod -n headlamp -o yaml` verifies strict securityContext. |
 | **Encrypted Transit (Network Security)** | Cross-site cluster API communication (`192.168.10.15:6443` <-> `192.168.15.15:6443`) traverses private subnets routed through hostNetwork Tailscale gateways on Talos nodes (`192.168.10.15` and `192.168.15.15`) with DHCP Option 121 for LAN clients. Apiservers are never exposed to the public internet. | TLS certificate validation with embedded root CAs; private IP endpoints only; Tailscale mesh encryption. |
 | **Scoped Token Broadcasting** | Token broadcasting (`-oidc-use-token-broadcast=true`) strictly evaluates target contexts and will only broadcast the auth cookie if the target cluster's OIDC issuer URL and client ID match the source cluster. | Code audit of `backend/pkg/auth/broadcast.go` confirms strict issuer + clientID validation before cookie replication. |
-| **Strict Claim Mapping & RBAC** | Kubernetes Structured Authentication maps `preferred_username` to the Kubernetes User identity without arbitrary prefixing. `oidc-rbac.yaml` restricts `cluster-admin` strictly to the verified administrator account (`admin@example.com`). | ClusterRoleBinding `oidc-admin` enforces explicit subject authorization. |
+| **Strict Claim Mapping & RBAC** | Kubernetes Structured Authentication maps `preferred_username` to the Kubernetes User identity without arbitrary prefixing. `oidc-rbac.yaml` grants `cluster-admin` to the administrator identity supplied through `OIDC_ADMIN_EMAIL`. | ClusterRoleBinding `oidc-admin` enforces explicit subject authorization. |
 | **ClusterIP Isolation** | Headlamp services are deployed strictly as internal `ClusterIP` services, protected behind Traefik reverse proxy and Gateway API HTTPRoutes. | `kubectl get svc -n headlamp` confirms no external LoadBalancer or NodePort exposure. |

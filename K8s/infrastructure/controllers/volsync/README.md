@@ -30,7 +30,7 @@ Because the homelab uses `local-path` storage on Talos Linux (which lacks native
 ## Directory Structure
 
 ```text
-infrastructure/storage/volsync/
+K8s/infrastructure/controllers/volsync/
 ├── README.md                      # Operational guide
 ├── namespace.yaml                 # volsync-system namespace
 ├── helmrepository.yaml            # backube official Helm repo

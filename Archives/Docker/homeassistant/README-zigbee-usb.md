@@ -1,6 +1,6 @@
 USB Zigbee Dongle (Home Assistant) — Minimal Runbook
 
-Use this when `/dev/ttyUSB-zigbee` is missing.
+Use this on Docker-2 when rolling back to Compose and `/dev/ttyUSB-zigbee` is missing. For the current Talos deployment, use the [Kubernetes Home Assistant guide](../../K8s/apps/base/homeassistant/README.md).
 
 ---
 

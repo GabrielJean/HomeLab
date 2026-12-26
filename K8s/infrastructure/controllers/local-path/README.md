@@ -2,7 +2,7 @@
 
 In-cluster dynamic local volume provisioner for the Homelab Talos Kubernetes clusters.
 
-The **Local Path Provisioner** provides dynamic persistent storage using node-local directories. It serves as the primary **Default StorageClass** (`local-path`) for databases, configuration files, and stateful applications (Gitea, Home Assistant, Prometheus, Grafana, etc.).
+The **Local Path Provisioner** provides dynamic persistent storage using node-local directories. It serves as the primary **Default StorageClass** (`local-path`) for databases, configuration files, and stateful applications such as Gitea, Prometheus, and Grafana.
 
 ---
 
@@ -11,7 +11,7 @@ The **Local Path Provisioner** provides dynamic persistent storage using node-lo
 | Property | Value | Notes |
 | :--- | :--- | :--- |
 | **Project** | [rancher/local-path-provisioner](https://github.com/rancher/local-path-provisioner) | Official Rancher CNCF project |
-| **Version** | `v0.0.37` | Latest stable release (patched for CVE-2025-62878) |
+| **Version** | `v0.0.37` | Pinned by the Flux source and Helm release |
 | **Namespace** | `local-path-storage` | Dedicated storage namespace |
 | **StorageClass Name** | `local-path` | Annotated as cluster default (`is-default-class: true`) |
 | **Host Storage Path** | `/var/local-path-provisioner/<namespace>/<pvc-name>` | Predictable namespace-scoped structure on `/var` partition |
@@ -20,7 +20,7 @@ The **Local Path Provisioner** provides dynamic persistent storage using node-lo
 
 ---
 
-## Why `/var/mnt/local-path` on Talos Linux?
+## Volume Paths and Reclaim Behavior
 
 Talos Linux has an immutable, read-only root filesystem (`/`).
 
@@ -33,11 +33,10 @@ In our [`helmrelease.yaml`](helmrelease.yaml), the provisioner is configured wit
 ```
 
 For example:
-- Gitea: `/var/local-path-provisioner/default/gitea-data`
-- Home Assistant: `/var/local-path-provisioner/homeassistant/config`
-- Prometheus: `/var/local-path-provisioner/monitoring/prometheus-db`
+- Gitea's namespace and claim resolve to `/var/local-path-provisioner/gitea/gitea-data`.
+- Prometheus uses the same pattern in the `monitoring` namespace.
 
-Because `/var` is mounted on the VM's main writable data partition, volumes are created without permission issues and are automatically included in your nightly **Proxmox Backup Server (PBS)** VM image backups with clean, human-readable directory browsing. Zero hardcoded node names.
+Volumes live on the node's writable `/var` partition. The storage class uses the `Delete` reclaim policy, and its teardown script removes the volume directory. Check PVC and backup status before pruning or replacing claims.
 
 ---
 

@@ -2,13 +2,13 @@
 
 This directory defines the configuration and operational workloads for Tailnet connectivity in the cluster:
 1. **Azure Key Vault ExternalSecrets**: OAuth credentials for the Tailscale Operator and auth keys for the Site-to-Site Gateway.
-2. **Standalone Site-to-Site (LAN-to-LAN) HostNetwork Gateway**: Bidirectional cross-site VPN router directly on Talos Linux nodes, replacing legacy Ubuntu router VMs (`Ansible/playbooks/tailscale-routers.yml`).
+2. **Standalone Site-to-Site (LAN-to-LAN) HostNetwork Gateway**: Bidirectional cross-site VPN router directly on Talos Linux nodes, alongside the static routes defined in the Omni templates. Ansible retains a playbook for the standalone Ubuntu router VMs.
 
 ---
 
 ## Site-to-Site LAN VPN Architecture
 
-The Site-to-Site VPN connects Home 1 (`192.168.10.0/24`) and Home 2 (`192.168.15.0/24`) transparently with **source IP preservation** and zero double-NAT.
+The site-to-site VPN connects both LANs through the standalone Talos gateways. The checked-in gateway enables subnet SNAT.
 
 ### Topology
 
@@ -32,9 +32,10 @@ The Site-to-Site VPN connects Home 1 (`192.168.10.0/24`) and Home 2 (`192.168.15
    - Non-Tailscale LAN clients route cross-site packets directly to the Talos physical node IP (`192.168.10.15` or `192.168.15.15`) via DHCP Option 121.
    - The standalone Deployment runs with `hostNetwork: true` and `TS_USERSPACE=false`. This mounts `/dev/net/tun` and establishes `tailscale0`, kernel routing table `52`, and `iptables` TCP MSS clamping (`ts-forward`) directly in the Talos host kernel.
 
-2. **Preserved Source IPs (`--snat-subnet-routes=false`)**:
-   - `TS_EXTRA_ARGS="--snat-subnet-routes=false --accept-dns=false ..."` disables subnet SNAT. LAN clients communicate peer-to-peer while seeing genuine client source IPs.
-   - `--accept-dns=false` prevents MagicDNS from overriding the Talos node host `/etc/resolv.conf`.
+2. **Subnet SNAT and local routing**
+   - The [gateway Deployment](s2s-deployment.yaml) sets `--snat-subnet-routes=true` and accepts remote routes. Hosts receiving forwarded traffic can see the destination-side gateway as the source.
+   - The init container adds a priority `5200` rule to use the main routing table for destinations on the local subnet.
+   - `--accept-dns=false` keeps the host's existing DNS configuration.
 
 3. **Talos Host Kernel Configuration**:
    - `net.ipv4.ip_forward: "1"`: Enables kernel forwarding between `eth0` and `tailscale0`.

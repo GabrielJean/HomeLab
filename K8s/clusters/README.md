@@ -2,7 +2,7 @@
 
 Declarative GitOps configuration for the two homelab Talos Kubernetes clusters (`k8s-talos-1` and `k8s-talos-2`).
 
-Because the repository is **public**, zero SSH keys or GitHub tokens are required. Everything bootstraps and reconciles via standard HTTPS using native `kubectl`.
+Flux reconciles the public repository over HTTPS. Initial installation uses `kubectl` with a cluster context obtained from Omni.
 
 ---
 
@@ -11,9 +11,7 @@ Because the repository is **public**, zero SSH keys or GitHub tokens are require
 - [Topology](#topology)
 - [Directory Structure](#directory-structure)
 - [Staged Reconciliation Architecture](#staged-reconciliation-architecture)
-- [How to Bootstrap (One Single Command Per Cluster)](#how-to-bootstrap-one-single-command-per-cluster)
-  - [For Cluster 1 (`k8s-talos-1`)](#for-cluster-1-k8s-talos-1)
-  - [For Cluster 2 (`k8s-talos-2`)](#for-cluster-2-k8s-talos-2)
+- [Bootstrap](#bootstrap)
 - [Secretless GitOps & Dynamic Variable Substitution](#secretless-gitops--dynamic-variable-substitution)
 - [Day-to-Day Operations](#day-to-day-operations)
 
@@ -38,7 +36,7 @@ Because the repository is **public**, zero SSH keys or GitHub tokens are require
       | (Home 1 / pve-1)  |                             | (Home 2 / pve-2)  |
       |                   |                             |                   |
       | Path:             |                             | Path:             |
-      | clusters/         |                             | clusters/         |
+      | K8s/clusters/     |                             | K8s/clusters/     |
       |   k8s-talos-1     |                             |   k8s-talos-2     |
       +-------------------+                             +-------------------+
                |                                                 |
@@ -48,31 +46,31 @@ Because the repository is **public**, zero SSH keys or GitHub tokens are require
                      3. apps (Local Home 1 workloads)                  3. apps (Local Home 2 workloads)
 ```
 
-Each cluster runs its own **independent, pull-based Flux instance**. A WAN outage at one home has zero impact on the other.
+Each cluster runs its own **independent, pull-based Flux instance**. Each keeps its local control plane when the inter-site link is down. Cross-site dashboards, queries, and replication depend on the services and links they use.
 
 ---
 
 ## Directory Structure
 
 ```text
-clusters/
+K8s/clusters/
 ├── README.md                      # Operational guide
 ├── k8s-talos-1/                   # Cluster 1 (Home 1 / pve-1 / talos-1)
 │   ├── kustomization.yaml         # Cluster entrypoint
-│   ├── infra-controllers.yaml     # Reconciles K8s/infrastructure/controllers (serverSideApply: true)
+│   ├── infra-controllers.yaml     # Reconciles K8s/infrastructure/controllers
 │   ├── infra-configs.yaml         # Reconciles K8s/infrastructure/overlays/k8s-talos-1 (dependsOn: infra-controllers)
 │   ├── apps.yaml                  # Reconciles K8s/apps/k8s-talos-1 (dependsOn: infra-configs)
 │   └── flux-system/
-│       ├── gotk-components.yaml   # Flux controller manifests (v2.9.6)
+│       ├── gotk-components.yaml   # Generated Flux controller manifests
 │       ├── gotk-sync.yaml         # Public HTTPS GitRepository & root sync
 │       └── kustomization.yaml
 └── k8s-talos-2/                   # Cluster 2 (Home 2 / pve-2 / talos-2)
     ├── kustomization.yaml         # Cluster entrypoint
-    ├── infra-controllers.yaml     # Reconciles K8s/infrastructure/controllers (serverSideApply: true)
+    ├── infra-controllers.yaml     # Reconciles K8s/infrastructure/controllers
     ├── infra-configs.yaml         # Reconciles K8s/infrastructure/overlays/k8s-talos-2 (dependsOn: infra-controllers)
     ├── apps.yaml                  # Reconciles K8s/apps/k8s-talos-2 (dependsOn: infra-configs)
     └── flux-system/
-        ├── gotk-components.yaml   # Flux controller manifests (v2.9.6)
+        ├── gotk-components.yaml   # Generated Flux controller manifests
         ├── gotk-sync.yaml         # Public HTTPS GitRepository & root sync
         └── kustomization.yaml
 ```
@@ -85,7 +83,7 @@ To avoid race conditions and eliminate manual CRD pre-installation steps, infras
 
 1. **Stage 1 (`infra-controllers`)**:
    - Deploys core operators, Helm releases, and CRDs (Gateway API, cert-manager, External Secrets Operator, Traefik, Local Path Provisioner, Metrics Server, Tailscale, VolSync).
-   - Uses `serverSideApply: true` to prevent OpenAPI schema annotation size limits.
+   - Flux uses server-side apply. This Kustomization waits for readiness before dependent stages proceed.
 2. **Stage 2 (`infra-configs`)**:
    - `dependsOn: [infra-controllers]` ensures all CRDs and controllers are fully ready.
    - Deploys cluster resources that instantiate CRDs: `ClusterIssuer`, `ClusterSecretStore`, Traefik Gateway, wildcard certificates, and Headlamp.
@@ -95,23 +93,9 @@ To avoid race conditions and eliminate manual CRD pre-installation steps, infras
 
 ---
 
-## How to Bootstrap (One Single Command Per Cluster)
+## Bootstrap
 
-Connect `kubectl` to your cluster via Omni, and run:
-
-### For Cluster 1 (`k8s-talos-1`):
-```bash
-omnictl kubeconfig -c k8s-talos-1 > ~/.kube/config
-kubectl apply -k K8s/clusters/k8s-talos-1
-```
-
-### For Cluster 2 (`k8s-talos-2`):
-```bash
-omnictl kubeconfig -c k8s-talos-2 > ~/.kube/config
-kubectl apply -k K8s/clusters/k8s-talos-2
-```
-
-Flux installs itself, clones the public repository over HTTPS, and reconciles controllers, configurations, and applications autonomously in sequence without manual CRD pre-installation.
+Use the named Omni contexts and two-step Flux installation in the [bootstrap guide](../Bootstrap.md#step-7-bootstrap-flux-gitops--platform-stack). It installs the Flux CRDs before applying the cluster entrypoint. Flux then pulls the public repository over HTTPS and reconciles the platform and applications in dependency order.
 
 ---
 
@@ -138,15 +122,9 @@ To keep the repository completely public and free of secrets or personal identit
 
 ## Day-to-Day Operations
 
-You **never** need to run `kubectl apply` again:
-1. Make changes to any manifest under `infrastructure/` or `apps/`.
-2. Commit and push to GitHub:
+1. Make changes under `K8s/infrastructure/` or `K8s/apps/` and run the [local render checks](../../AGENTS.md#local-kubernetes-validation).
+2. Publish the reviewed changes to `main`, the branch both clusters track.
+3. Monitor sync status in the **Headlamp UI** Flux tab or query the intended cluster:
    ```bash
-   git commit -m "update headlamp"
-   git push
-   ```
-3. Flux automatically syncs your changes to the cluster within minutes.
-4. Monitor sync status directly from the **Headlamp UI** (via the built-in Flux tab) or with:
-   ```bash
-   kubectl -n flux-system get kustomizations
+   kubectl --context admin@k8s-talos-1 -n flux-system get kustomizations
    ```

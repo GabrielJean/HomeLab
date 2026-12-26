@@ -11,12 +11,10 @@ cert-manager automates the issuance, renewal, and lifecycle management of Let's 
 - [Component Details](#component-details)
 - [Directory Structure](#directory-structure)
 - [Architecture: ACME DNS-01 Challenge with Azure DNS](#architecture-acme-dns-01-challenge-with-azure-dns)
-- [Azure Key Vault Secrets Required](#azure-key-vault-secrets-required)
-  - [1. `azure-dns-client-secret`](#1-azure-dns-client-secret)
-  - [2. `azure-subscription-id`](#2-azure-subscription-id)
+- [Azure Key Vault Secrets & Configuration](#azure-key-vault-secrets--configuration)
 - [Step-by-Step Setup Runbook](#step-by-step-setup-runbook)
-  - [Step 1: Add Secrets to Azure Key Vault](#step-1-add-secrets-to-azure-key-vault)
-  - [Step 2: Verify Service Principal RBAC on Azure DNS](#step-2-verify-service-principal-rbac-on-azure-dns)
+  - [Step 1: Add the Azure subscription ID](#step-1-add-azure-subscription-id-to-azure-key-vault)
+  - [Step 2: Grant Azure DNS permissions](#step-2-grant-azure-dns-permissions-to-the-oidc-app)
 - [Wildcard Certificate Issuance (`*.talos-1.gwebs.ca` & `*.talos-2.gwebs.ca`)](#wildcard-certificate-issuance-talos-1gwebsca--talos-2gwebsca)
 - [Traefik Gateway API Integration](#traefik-gateway-api-integration)
 - [Operational Verification & Diagnostics](#operational-verification--diagnostics)
@@ -33,13 +31,13 @@ cert-manager automates the issuance, renewal, and lifecycle management of Let's 
 | Property | Value | Notes |
 | :--- | :--- | :--- |
 | **Project** | [cert-manager/cert-manager](https://cert-manager.io/) | Official CNCF Graduated Certificate Controller |
-| **Helm Chart** | `cert-manager` (`v1.17.1`) | Repository: `https://charts.jetstack.io` |
+| **Helm Chart** | [`cert-manager`](helmrelease.yaml) | Repository `https://charts.jetstack.io` |
 | **Namespace** | `cert-manager` | Dedicated platform namespace |
 | **Challenge Type** | ACME DNS-01 | Solved via Azure DNS API |
 | **DNS Zone** | `gwebs.ca` | Hosted in Azure Resource Group `GJ-DNS-RG` |
 | **Azure Service Principal**| Client ID: `e1d55ddd-3453-4a91-9842-aa7d7dc620a3` | Homelab Entra ID Application Registration (shared with OIDC) |
 | **Azure Tenant ID** | `10b7061b-f2d0-4778-8cae-2666faf4af25` | Microsoft Entra ID Directory |
-| **Wildcard Domains** | `*.talos-1.gwebs.ca`, `*.talos-2.gwebs.ca` | Dynamically resolved via `${CLUSTER_NAME:=talos-1}` |
+| **Wildcard Domains** | `*.talos-1.gwebs.ca`, `*.talos-2.gwebs.ca` | Resolved via `${CLUSTER_DOMAIN:=talos-1}` |
 | **TLS Secret Destination** | `traefik/wildcard-cluster-tls` | Bound to `traefik-gateway` HTTPS listener (port 443) |
 
 ---
@@ -47,16 +45,18 @@ cert-manager automates the issuance, renewal, and lifecycle management of Let's 
 ## Directory Structure
 
 ```text
-infrastructure/cert-manager/
-├── README.md                      # Operational & architectural guide
-├── namespace.yaml                 # Dedicated 'cert-manager' namespace
-├── helmrepository.yaml            # Official Jetstack Helm repository
-├── helmrelease.yaml               # HelmRelease (v1.17.1, recursive resolvers, CRDs enabled)
-├── external-secret.yaml           # ExternalSecret syncing azure-dns-client-secret from Key Vault
-├── cluster-issuer-staging.yaml    # Let's Encrypt Staging ClusterIssuer
-├── cluster-issuer-prod.yaml       # Let's Encrypt Production ClusterIssuer
-├── certificate.yaml               # Wildcard Certificate resource (*.${CLUSTER_NAME}.gwebs.ca)
-└── kustomization.yaml             # Kustomize entrypoint bundling all manifests
+K8s/infrastructure/
+├── controllers/cert-manager/
+│   ├── namespace.yaml
+│   ├── helmrepository.yaml
+│   ├── helmrelease.yaml           # Controller, CRDs, and DNS-01 resolvers
+│   └── kustomization.yaml
+└── configs/cert-manager/
+    ├── external-secret.yaml       # Syncs k8s-app-secret to azure-dns-secret
+    ├── cluster-issuer-staging.yaml
+    ├── cluster-issuer-prod.yaml
+    ├── certificate.yaml           # Wildcard certificate for the cluster domain
+    └── kustomization.yaml
 ```
 
 ---
@@ -144,7 +144,7 @@ In the Azure Portal, grant the OIDC Application Registration (`e1d55ddd-3453-4a9
 
 ## Wildcard Certificate Issuance (`*.talos-1.gwebs.ca` & `*.talos-2.gwebs.ca`)
 
-The [`certificate.yaml`](certificate.yaml) manifest uses Flux's dynamic variable substitution:
+Flux substitutes the cluster domain into the [certificate manifest](../../configs/cert-manager/certificate.yaml).
 
 ```yaml
 apiVersion: cert-manager.io/v1
@@ -158,8 +158,8 @@ spec:
     name: letsencrypt-prod
     kind: ClusterIssuer
   dnsNames:
-    - "${CLUSTER_NAME:=talos-1}.gwebs.ca"
-    - "*.${CLUSTER_NAME:=talos-1}.gwebs.ca"
+    - "${CLUSTER_DOMAIN:=talos-1}.gwebs.ca"
+    - "*.${CLUSTER_DOMAIN:=talos-1}.gwebs.ca"
 ```
 
 - On **`k8s-talos-1`**: Issues a single wildcard certificate covering `talos-1.gwebs.ca` and `*.talos-1.gwebs.ca`.
@@ -170,7 +170,7 @@ spec:
 
 ## Traefik Gateway API Integration
 
-In [`infrastructure/traefik/helmrelease.yaml`](../traefik/helmrelease.yaml), the `websecure` (port 443) listener attaches to `wildcard-cluster-tls`:
+The `websecure` listener serves HTTPS on host port 443 and references `wildcard-cluster-tls`. [Traefik Helm release](../traefik/helmrelease.yaml)
 
 ```yaml
 gateway:
@@ -187,7 +187,7 @@ gateway:
 ```
 
 ### Automatic TLS for All Ingress Routes
-Because `certificateRefs` is defined at the **Gateway level**, any `HTTPRoute` created across the cluster (e.g., `headlamp.talos-1.gwebs.ca`, `traefik.talos-1.gwebs.ca`, `stirling-pdf.talos-1.gwebs.ca`) automatically inherits trusted HTTPS without needing individual certificate annotations.
+An `HTTPRoute` attached to the Gateway with a hostname covered by the wildcard uses that certificate. Individual routes can use the shared listener without certificate annotations.
 
 ---
 
@@ -261,6 +261,6 @@ kubectl describe certificate -n traefik wildcard-cluster-cert
 
 ### 3. `Failed to exchange secret` / `InvalidClientSecret`
 - **Symptom**: Challenge logs show `AADSTS7000215: Invalid client secret provided`.
-- **Root Cause**: The client secret in Key Vault secret `azure-dns-client-secret` does not match the Service Principal credentials in Azure AD.
-- **Fix**: Copy the current `AZURE_SECRET` from `Docker/dns-update/.env` and update `azure-dns-client-secret` in Key Vault.
+- **Root cause** A stale or invalid `k8s-app-secret` in Key Vault can prevent Entra ID from authenticating the Azure DNS solver.
+- **Fix** Rotate the credential using the [shared secret runbook](../external-secrets/README.md#secret-lifecycle-expiration--failure-runbook). Verify that ESO has synced `cert-manager/azure-dns-secret` before rechecking the issuer and challenge status.
 

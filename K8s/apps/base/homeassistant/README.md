@@ -22,6 +22,9 @@ coordinator before restarting Home Assistant.
 Scale the Talos Deployment to zero through Flux and wait for its pod to exit.
 If retaining changes made since cutover, copy the stopped workload's complete
 `/config` back to `/Apps/HomeAssistant` on Docker-2 after backing up the original
-directory. Move the coordinator back to `usb0` on VM 101, restore the Ansible
-app declaration, and start the Compose stack. Confirm that the Docker VM
-exposes the coordinator as `/dev/ttyUSB-zigbee`.
+directory. Move the coordinator back to `usb0` on VM 101 and confirm that the
+Docker VM exposes it as `/dev/ttyUSB-zigbee`.
+
+Restore the Home Assistant app declaration in the [PVE-2 Docker playbook](../../../../Ansible/playbooks/pve-2-docker-apps.yml)
+before starting the Compose stack. Restore its PVE-2 change detection entry
+if future deploys should run through the [Docker workflow](../../../../.github/workflows/docker-deploy-ansible.yml).
