@@ -26,9 +26,9 @@
         icon: plex.png
         description: Personal media streaming server
         siteMonitor: https://plex.talos-1.gwebs.ca
-    - Overseerr:
+    - Seerr:
         href: https://overseerr.talos-1.gwebs.ca
-        icon: overseerr.png
+        icon: seerr.png
         description: Media request management
         siteMonitor: https://overseerr.talos-1.gwebs.ca
     - Sonarr:

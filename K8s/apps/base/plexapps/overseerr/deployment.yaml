@@ -20,9 +20,22 @@ spec:
     spec:
       nodeSelector:
         kubernetes.io/hostname: talos-1
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
       containers:
-        - name: overseerr
-          image: sctx/overseerr:1.35.0
+        - name: seerr
+          image: ghcr.io/seerr-team/seerr:v3.5.2
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
           env:
             - name: LOG_LEVEL
               value: "debug"
@@ -32,6 +45,17 @@ spec:
             - name: http
               containerPort: 5055
               protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /api/v1/status
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /api/v1/status
+              port: http
+            periodSeconds: 10
           volumeMounts:
             - name: config
               mountPath: /app/config
