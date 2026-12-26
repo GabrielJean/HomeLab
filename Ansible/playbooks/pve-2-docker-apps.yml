@@ -7,6 +7,9 @@
 
   vars:
     homelab_repo_root: "{{ playbook_dir }}/../.."
+    manually_managed_apps_by_host:
+      Docker-2:
+        - portainer
 
   pre_tasks:
     - name: Check host reachability
@@ -17,8 +20,7 @@
     - name: Define docker apps by host (without cadvisor)
       set_fact:
         _docker_apps_by_host:
-          Docker-2:
-            - { name: traefik, online: true }
+          Docker-2: []
           DNS-2:
             - { name: adguardhome, online: true }
 
@@ -113,4 +115,8 @@
         tasks_from: cleanup_orphans
       when: inventory_hostname in full_docker_apps_by_host and (cleanup_orphans_enabled | default(true) | bool)
       vars:
-        declared_apps: "{{ full_docker_apps_by_host[inventory_hostname] | default([]) | map(attribute='name') | list }}"
+        declared_apps: >-
+          {{
+            (full_docker_apps_by_host[inventory_hostname] | default([]) | map(attribute='name') | list)
+            + manually_managed_apps_by_host.get(inventory_hostname, [])
+          }}

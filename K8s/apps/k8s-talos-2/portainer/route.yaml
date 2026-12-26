@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: portainer
+  labels:
+    app.kubernetes.io/name: portainer
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portainer
+spec:
+  ports:
+    - name: http
+      port: 9000
+      targetPort: 9000
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: portainer-docker-2
+  labels:
+    kubernetes.io/service-name: portainer
+    endpointslice.kubernetes.io/managed-by: homelab
+addressType: IPv4
+ports:
+  - name: http
+    protocol: TCP
+    port: 9000
+endpoints:
+  # Portainer still runs on Docker-2.
+  - addresses:
+      - 192.168.15.11
+    conditions:
+      ready: true
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: portainer
+spec:
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: websecure
+  hostnames:
+    - "portainer.${CLUSTER_DOMAIN:=talos-2}.gwebs.ca"
+  rules:
+    - backendRefs:
+        - name: portainer
+          port: 9000
