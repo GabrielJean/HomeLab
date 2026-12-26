@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - monitoring.yaml
+  - critical.yaml
+  - media.yaml
+  - games.yaml
+  - automation.yaml

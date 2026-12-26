@@ -9,3 +9,5 @@ resources:
   - pvc.yaml
   - deployment.yaml
 
+components:
+  - ../../components/protect-storage

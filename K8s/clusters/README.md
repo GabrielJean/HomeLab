@@ -58,8 +58,8 @@ K8s/clusters/
 ├── k8s-talos-1/                   # Cluster 1 (Home 1 / pve-1 / talos-1)
 │   ├── kustomization.yaml         # Cluster entrypoint
 │   ├── infra-controllers.yaml     # Reconciles K8s/infrastructure/controllers
-│   ├── infra-configs.yaml         # Reconciles K8s/infrastructure/overlays/k8s-talos-1 (dependsOn: infra-controllers)
-│   ├── apps.yaml                  # Reconciles K8s/apps/k8s-talos-1 (dependsOn: infra-configs)
+│   ├── infra-configs.yaml         # Reconciles K8s/infrastructure/overlays/k8s-talos-1/flux (dependsOn: infra-controllers)
+│   ├── apps.yaml                  # Reconciles K8s/apps/k8s-talos-1/flux (dependsOn: infra-configs)
 │   └── flux-system/
 │       ├── gotk-components.yaml   # Generated Flux controller manifests
 │       ├── gotk-sync.yaml         # Public HTTPS GitRepository & root sync
@@ -67,8 +67,8 @@ K8s/clusters/
 └── k8s-talos-2/                   # Cluster 2 (Home 2 / pve-2 / talos-2)
     ├── kustomization.yaml         # Cluster entrypoint
     ├── infra-controllers.yaml     # Reconciles K8s/infrastructure/controllers
-    ├── infra-configs.yaml         # Reconciles K8s/infrastructure/overlays/k8s-talos-2 (dependsOn: infra-controllers)
-    ├── apps.yaml                  # Reconciles K8s/apps/k8s-talos-2 (dependsOn: infra-configs)
+    ├── infra-configs.yaml         # Reconciles K8s/infrastructure/overlays/k8s-talos-2/flux (dependsOn: infra-controllers)
+    ├── apps.yaml                  # Reconciles K8s/apps/k8s-talos-2/flux (dependsOn: infra-configs)
     └── flux-system/
         ├── gotk-components.yaml   # Generated Flux controller manifests
         ├── gotk-sync.yaml         # Public HTTPS GitRepository & root sync
@@ -90,6 +90,9 @@ To avoid race conditions and eliminate manual CRD pre-installation steps, infras
    - Includes cluster-specific overlays (e.g. Samba and VirtioFS PVs on `k8s-talos-1` only).
 3. **Stage 3 (`apps`)**:
    - `dependsOn: [infra-configs]` ensures storage classes, wildcard certificates, and secrets stores are live before workload pods start.
+   - The parent applies the group definitions in `K8s/apps/<site>/flux/`. Each group independently checks `infra-configs` and waits for its own workloads. Check the children even when the parent reports Ready.
+   - Add workloads to the appropriate group directory. The site-level `kustomization.yaml` combines the groups for local rendering. For a new group, register both its local directory and its Flux definition.
+   - Follow the [ownership handoff runbook](../runbooks/flux-apps.md) when migrating or retiring a group.
 
 ---
 

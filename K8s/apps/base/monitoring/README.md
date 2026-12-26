@@ -15,7 +15,7 @@ Store the full ping URL for each check as a secret in Azure Key Vault `gjtaloskv
 
 Set both checks to a simple schedule with a one-minute period and a three-minute grace time. Assign the Pushover integration to both checks.
 
-After Flux reconciles `apps`, verify secret sync and recent Job completions on each cluster.
+After Flux reconciles `apps-monitoring`, verify secret sync and recent Job completions on each cluster.
 
 ```sh
 for cluster in k8s-talos-1 k8s-talos-2; do

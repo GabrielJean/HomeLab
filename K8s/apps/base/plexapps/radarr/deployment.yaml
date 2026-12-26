@@ -23,13 +23,7 @@ spec:
       containers:
         - name: radarr
           image: linuxserver/radarr:7.0.3
-          env:
-            - name: PUID
-              value: "950"
-            - name: PGID
-              value: "950"
-            - name: TZ
-              value: America/Toronto
+          env: []  # media-user appends PUID, PGID and TZ
           ports:
             - name: http
               containerPort: 7878

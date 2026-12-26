@@ -12,3 +12,6 @@ resources:
   - prowlarr
   - overseerr
   - flaresolverr
+
+components:
+  - ../../components/protect-storage

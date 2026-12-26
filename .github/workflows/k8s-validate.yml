@@ -6,16 +6,27 @@ on:
       - main
     paths:
       - 'K8s/**'
+      - '.github/workflows/k8s-validate.yml'
+      - 'scripts/check-k8s-removals.py'
+      - 'scripts/validate-k8s.py'
       - '!K8s/Omni/**'
+      - 'K8s/Omni/clusters/k8s-talos-*.yaml'
       - '!K8s/*.md'
   pull_request:
     branches:
       - main
     paths:
       - 'K8s/**'
+      - '.github/workflows/k8s-validate.yml'
+      - 'scripts/check-k8s-removals.py'
+      - 'scripts/validate-k8s.py'
       - '!K8s/Omni/**'
+      - 'K8s/Omni/clusters/k8s-talos-*.yaml'
       - '!K8s/*.md'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   kustomize:
@@ -24,37 +35,41 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          # The PR merge commit has the exact base revision as its first parent.
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: Set up kubectl
         uses: azure/setup-kubectl@v5
 
-      - name: Validate Flux Clusters
+      - name: Install validation tools
+        working-directory: ${{ runner.temp }}
         run: |
-          echo "Validating k8s-talos-1 cluster entrypoint..."
-          kubectl kustomize K8s/clusters/k8s-talos-1 > /dev/null
+          set -euo pipefail
+          python3 -m pip install PyYAML==6.0.3 yamllint==1.37.1
+          mkdir validation-bin
+          curl -fsSL --retry 3 https://github.com/fluxcd/flux2/releases/download/v2.9.6/flux_2.9.6_linux_amd64.tar.gz -o flux.tar.gz
+          curl -fsSL --retry 3 https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz -o kubeconform.tar.gz
+          echo 'b4d22673e9246cbd628881f1a9ef3b090085dced291e42d804555cee8e8d42c5  flux.tar.gz' | sha256sum -c -
+          echo '9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  kubeconform.tar.gz' | sha256sum -c -
+          tar -xzf flux.tar.gz -C validation-bin flux
+          tar -xzf kubeconform.tar.gz -C validation-bin kubeconform
+          echo "$PWD/validation-bin" >> "$GITHUB_PATH"
 
-          echo "Validating k8s-talos-2 cluster entrypoint..."
-          kubectl kustomize K8s/clusters/k8s-talos-2 > /dev/null
-
-      - name: Validate Infrastructure Layers
+      - name: Check YAML syntax and duplicate keys
         run: |
-          echo "Validating infrastructure controllers..."
-          kubectl kustomize K8s/infrastructure/controllers > /dev/null
+          yamllint -d '{rules: {key-duplicates: enable}}' K8s/{clusters,infrastructure,apps} K8s/Omni/clusters/k8s-talos-*.yaml
 
-          echo "Validating infrastructure configs..."
-          kubectl kustomize K8s/infrastructure/configs > /dev/null
+      - name: Render both sites and validate Flux substitutions and Kubernetes schemas
+        run: python3 scripts/validate-k8s.py
 
-          echo "Validating infrastructure overlay talos-1..."
-          kubectl kustomize K8s/infrastructure/overlays/k8s-talos-1 > /dev/null
-
-          echo "Validating infrastructure overlay talos-2..."
-          kubectl kustomize K8s/infrastructure/overlays/k8s-talos-2 > /dev/null
-
-      - name: Validate Application Overlays
+      - name: Flag potential Flux deletions
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          echo "Validating apps talos-1..."
-          kubectl kustomize K8s/apps/k8s-talos-1 > /dev/null
-
-          echo "Validating apps talos-2..."
-          kubectl kustomize K8s/apps/k8s-talos-2 > /dev/null
-
+          set -euo pipefail
+          base=$(mktemp -d)
+          git archive "$BASE_SHA" K8s | tar -x -C "$base"
+          python3 scripts/check-k8s-removals.py "$base"

@@ -9,3 +9,5 @@ resources:
   - httproute.yaml
   - ingress-funnel.yaml
 
+components:
+  - ../../components/protect-storage

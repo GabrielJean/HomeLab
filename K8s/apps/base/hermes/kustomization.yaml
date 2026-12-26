@@ -26,3 +26,6 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - install-tools.sh
+
+components:
+  - ../../components/protect-storage

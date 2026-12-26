@@ -5,16 +5,12 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
-  path: ./K8s/apps/k8s-talos-2
-  prune: true
-  wait: true
-  timeout: 5m
+  path: ./K8s/apps/k8s-talos-2/flux
+  # Relinquish the previous workload inventory without deleting its resources.
+  prune: false
+  wait: false
   dependsOn:
     - name: infra-configs
   sourceRef:
     kind: GitRepository
     name: flux-system
-  postBuild:
-    substitute:
-      CLUSTER_NAME: k8s-talos-2
-      CLUSTER_DOMAIN: talos-2

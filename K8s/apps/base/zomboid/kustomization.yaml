@@ -9,3 +9,6 @@ resources:
   - external-secret.yaml
   - pvc.yaml
   - deployment.yaml
+
+components:
+  - ../../components/protect-storage

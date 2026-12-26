@@ -9,3 +9,6 @@ resources:
   - deployment.yaml
   - service.yaml
   - httproute.yaml
+
+components:
+  - ../../components/protect-storage
