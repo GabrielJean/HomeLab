@@ -1,0 +1,73 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: healthchecks-heartbeat
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: azure-keyvault
+    kind: ClusterSecretStore
+  target:
+    name: healthchecks-heartbeat
+    creationPolicy: Owner
+  data:
+    - secretKey: ping-url
+      remoteRef:
+        key: healthchecks-${CLUSTER_NAME}-ping-url
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: healthchecks-heartbeat
+  namespace: monitoring
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 30
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 45
+      backoffLimit: 0
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            runAsGroup: 102
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: ping
+              image: curlimages/curl:8.18.0
+              command: [/bin/sh, -ec]
+              args:
+                - |
+                  status=$(curl -q --silent --output /dev/null --write-out '%{http_code}' \
+                    --proto '=https' --connect-timeout 5 --max-time 8 \
+                    --retry 2 --retry-max-time 20 -- "$PING_URL") || {
+                    echo "Healthchecks.io request failed" >&2
+                    exit 1
+                  }
+                  if [ "$status" != 200 ]; then
+                    echo "Healthchecks.io returned HTTP $status" >&2
+                    exit 1
+                  fi
+              env:
+                - name: PING_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: healthchecks-heartbeat
+                      key: ping-url
+              resources:
+                requests: {cpu: 5m, memory: 8Mi}
+                limits: {cpu: 100m, memory: 32Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
