@@ -125,7 +125,7 @@ flowchart LR
 
 ### Phase 6: Edge & Hardware-Bound Workloads — PENDING
 
-- [ ] **Home Assistant**: Deploy on `k8s-talos-2` with host networking and Zigbee coordinator integration (USB passthrough or network-attached coordinator).
+- [x] **Home Assistant**: Migrated to `k8s-talos-2` with host networking and USB Zigbee passthrough. [Operations](apps/base/homeassistant/README.md)
 
 ### Phase 7: Observability Stack — PENDING
 

@@ -19,7 +19,6 @@
         _docker_apps_by_host:
           Docker-2:
             - { name: traefik, online: true }
-            - { name: homeassistant, online: true }
           DNS-2:
             - { name: adguardhome, online: true }
 
