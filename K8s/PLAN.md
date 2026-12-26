@@ -121,7 +121,7 @@ flowchart LR
 - [x] **Media Companion Stack (Part 2)**: Migrated Sonarr and Radarr and validated hardlinking between downloads and library datasets.
 - [x] **Plex Media Server**: Configured NVIDIA extensions/GPU passthrough and mounted media storage through VirtioFS.
 - [ ] **OneDrive Rclone Sync CronJob**: Deploy scheduled rclone sync mounting `vault-pv` at `/mnt/Vault/OneDrive`, with credentials managed by ESO.
-- [ ] **Gaming Servers (Zomboid & Satisfactory)**: Both workloads are declared in the `k8s-talos-1` app overlay with host ports, Local Path PVCs, and network policies. Zomboid declares zero replicas. Flux ignores Satisfactory's replica count for manual scaling. Complete server and data validation.
+- [x] **Gaming Servers (Zomboid & Satisfactory)**: Validated both servers and their data. Both workloads are declared in the `k8s-talos-1` app overlay with host ports, Local Path PVCs, and network policies. Zomboid declares zero replicas. Flux ignores Satisfactory's replica count for manual scaling.
 
 ### Phase 6: Edge & Hardware-Bound Workloads — COMPLETE
 
