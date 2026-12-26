@@ -6,4 +6,3 @@ resources:
   - ../../base/homepage
   - ../../base/upsnap
   - ../homeassistant
-  - ../portainer

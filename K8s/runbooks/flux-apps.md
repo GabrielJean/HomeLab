@@ -5,7 +5,7 @@ Both clusters follow the same branch. Check both sites after any change. The exi
 | Group | Home 1 | Home 2 | Timeout |
 |---|---|---|---|
 | apps-monitoring | Monitoring and Grafana | Monitoring | 5m |
-| apps-critical | Termix, Homepage, Upsnap, Gitea | Termix standby, Homepage, Upsnap, Home Assistant, Portainer route | 10m |
+| apps-critical | Termix, Homepage, Upsnap, Gitea | Termix standby, Homepage, Upsnap, Home Assistant | 10m |
 | apps-media | Plex and PlexApps | — | 10m |
 | apps-games | Zomboid and Satisfactory | — | 30m |
 | apps-automation | Bots, DNS updater, Finglass, Hermes, Stirling PDF, Windmill | — | 15m |
