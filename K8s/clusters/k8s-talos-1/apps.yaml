@@ -6,8 +6,7 @@ metadata:
 spec:
   interval: 1h
   path: ./K8s/apps/k8s-talos-1/flux
-  # Relinquish the previous workload inventory without deleting its resources.
-  prune: false
+  prune: true
   wait: false
   dependsOn:
     - name: infra-configs
