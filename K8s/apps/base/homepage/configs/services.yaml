@@ -27,10 +27,10 @@
         description: Personal media streaming server
         siteMonitor: https://plex.talos-1.gwebs.ca
     - Seerr:
-        href: https://overseerr.talos-1.gwebs.ca
+        href: https://seerr.talos-1.gwebs.ca
         icon: seerr.png
         description: Media request management
-        siteMonitor: https://overseerr.talos-1.gwebs.ca
+        siteMonitor: https://seerr.talos-1.gwebs.ca
     - Sonarr:
         href: https://sonarr.talos-1.gwebs.ca
         icon: sonarr.png
