@@ -1,6 +1,6 @@
 # Kubernetes utility images
 
-The [image workflow](../../.github/workflows/k8s-images.yml) builds Linux AMD64 images for the PIA WireGuard init container and the Hermes gateway on pushes to main that change the build inputs. Manual runs on main also publish. The PIA script remains in its ConfigMap. Hermes uses the [existing versioned installer](../apps/base/hermes/install-tools.sh) at build time. Neither image needs application credentials during the build.
+The [image workflow](../../.github/workflows/k8s-images.yml) builds Linux AMD64 images for the PIA WireGuard init container and the Hermes gateway on pushes to main that change the build inputs. Pull requests build and smoke test without publishing. Manual runs on main also publish. The PIA script remains in its ConfigMap. Hermes uses the [existing versioned installer](../apps/base/hermes/install-tools.sh) at build time. Neither image needs application credentials during the build.
 
 Build locally from the repository root with Docker BuildKit.
 
@@ -11,10 +11,20 @@ for tool in pia hermes; do
 done
 ```
 
-## Promote a release
+## Automatic updates
 
-1. Check the workflow summary for the published digest. Verify that the package is pullable by the node. New GHCR packages can be private. The deployments currently have no registry credentials.
-2. Run the matching `python3 K8s/images/promote.py` command from the summary on a clean branch. The first promotion removes runtime package installation. Later promotions change only the digest. Review the diff, especially any changes to Hermes mounts.
-3. Run `python3 scripts/validate-k8s.py` and submit the manifest changes through Git. Verify `apps-media` for PIA or `apps-automation` for Hermes. Preserve Hermes's desired replica count. Revert the promotion commit to roll back.
+- Renovate checks the Dockerfile base images on Saturdays before 06:00 Toronto time. Minor, patch and digest updates can merge after checks. Major upgrades require review. The repository’s three-day release age and Hermes CLI version rules still apply.
+- Every Saturday at 12:17 UTC, Actions rebuilds from scratch to refresh APK and APT packages even if the base digest has not changed. Each successful build publishes a unique run tag and moves its own `stable` tag.
+- Deployments use `stable@sha256:…`. Renovate cannot determine GHCR release timestamps for these two internal packages. Their digest rule allows a missing timestamp. Upstream dependency age checks are unchanged. The tag lets Renovate find updates. Kubernetes pulls the pinned digest. Renovate groups digest changes into a separate PR in the Saturday window. A Saturday rebuild normally reaches Git the following Saturday.
+- Flux applies the merged PR on Home 1. Check `apps-media` for PIA and `apps-automation` for Hermes. A new digest restarts the torrents pod. Hermes stays at its declared replica count. Neither workload runs on Home 2.
 
-Publishing and promotion are separate so Flux never depends on a package that has not finished building.
+## Manual promotion or rollback
+
+Use the reviewed image reference from a successful workflow summary. Verify anonymous pull access before deployment. For example, with the full reference in `$IMAGE`:
+
+```bash
+python3 K8s/images/promote.py pia "$IMAGE"
+python3 scripts/validate-k8s.py
+```
+
+Use `hermes` for the gateway. Review the diff and publish through Git. To roll back, restore the previous digest and hold any PR proposing the faulty digest.

@@ -60,7 +60,7 @@ Both Omni service-account contexts authorized administration and token requests 
 - [x] Build the PIA and Hermes images locally and prepare the GHCR workflow.
 - [x] Separate architecture references and operational runbooks from the migration checklist.
 - [x] Verified all 166 workload inventory IDs after the handoff on both sites and restored parent pruning in `1750e73`.
-- [ ] Promote each image by digest after confirming registry access.
+- [x] Pin the published images by digest and configure weekly rebuilds and Renovate promotion PRs.
 
 ### Deferred work
 

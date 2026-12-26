@@ -19,13 +19,6 @@ configMapGenerator:
     namespace: hermes
     files:
       - config.yaml=managed.yaml
-  - name: hermes-tooling
-    namespace: hermes
-    options:
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
-    files:
-      - install-tools.sh
 
 components:
   - ../../components/protect-storage

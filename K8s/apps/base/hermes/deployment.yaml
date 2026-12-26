@@ -24,12 +24,11 @@ spec:
         fsGroup: 1000
       containers:
         - name: hermes
-          image: nousresearch/hermes-agent:v1.0.8
+          image: ghcr.io/gabrieljean/homelab-hermes:stable@sha256:46dfe4dcee3d83039859bc122233ce7c4a740141a93b6fe1068e949f5ced0302
           command:
             - /bin/sh
             - -ec
             - |
-              env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /etc/hermes-tooling/install-tools.sh
               if [ ! -e /opt/data/config.yaml ]; then
                 install -m 0640 /etc/hermes-bootstrap/config.yaml /opt/data/config.yaml
               fi
@@ -91,7 +90,6 @@ spec:
               port: http-gateway
             initialDelaySeconds: 10
             periodSeconds: 5
-            # Allow time for package installation on a fresh container.
             failureThreshold: 54
           livenessProbe:
             httpGet:
@@ -125,9 +123,6 @@ spec:
             - name: managed
               mountPath: /etc/hermes-managed
               readOnly: true
-            - name: tooling
-              mountPath: /etc/hermes-tooling
-              readOnly: true
       volumes:
         - name: bootstrap
           configMap:
@@ -135,9 +130,6 @@ spec:
         - name: managed
           configMap:
             name: hermes-managed
-        - name: tooling
-          configMap:
-            name: hermes-tooling
         - name: data
           persistentVolumeClaim:
             claimName: hermes-webapp-data

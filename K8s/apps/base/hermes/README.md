@@ -72,18 +72,16 @@ composer. Azure usage is billed by Azure separately from ChatGPT Plus.
 
 ## Run HomeLab tools from Hermes
 
-The gateway container uses [install-tools.sh](install-tools.sh) at startup to
+The [image workflow](../../../images/README.md) uses [install-tools.sh](install-tools.sh) at build time to
 add Azure CLI, GitHub CLI, kubectl/Kustomize with the `oidc-login` plugin,
 Helm, Flux, omnictl, jq, yq,
 Ansible, Docker Compose, ShellCheck, and yamllint to the official Hermes
-image's existing Git, SSH, Python, and Node tooling. The [image workflow](../../../images/README.md) runs the same installer at build time.
-Until the first digest promotion the gateway still installs tools at startup. Debian and Microsoft packages use signed APT repositories;
+image's existing Git, SSH, Python, and Node tooling. Debian and Microsoft packages use signed APT repositories;
 the standalone CLIs are versioned and checked against upstream SHA-256 digests.
 [Renovate](../../../../renovate.json) tracks those CLI versions. When upgrading
 the Talos 1 Kubernetes minor, update the kubectl constraint as well.
 
-The tools are installed in the container, not the PVC. Before promotion a replacement
-container needs outbound package access and may take a few minutes to start.
+The tools are installed in the container, not the PVC. A replacement container starts with those tools already installed.
 To persist a checkout, ask Hermes to clone the public HomeLab repository into
 `/opt/data/workspace/HomeLab` if it doesn't exist. It can then render
 `kubectl kustomize K8s/apps/k8s-talos-1` and validate Omni templates locally.

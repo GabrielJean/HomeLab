@@ -23,12 +23,11 @@ spec:
         kubernetes.io/hostname: talos-1
       initContainers:
         - name: generate-pia-wg
-          image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+          image: ghcr.io/gabrieljean/homelab-pia:stable@sha256:dee22eb4b12a9dbb711c5c0c616f7c2e6d5709d1a9f2bcec030b8b26f1af22a3
           command:
             - /bin/sh
-            - -c
+            - -ec
             - |
-              apk add --no-cache bash curl jq wireguard-tools coreutils >/dev/null
               mkdir -p /gluetun/wireguard
               cd /gluetun/wireguard
               bash /scripts/gen_config.sh -r "$PIA_REGION"
