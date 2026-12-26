@@ -2,25 +2,13 @@
 
 ## Table of Contents
 
+- [Improvement roadmap](#improvement-roadmap)
 - [Current Status & Implementation Checklist](#current-status--implementation-checklist)
-- [Purpose](#purpose)
-- [Current Environment Summary](#current-environment-summary)
-- [Target Architecture](#target-architecture)
-  - [Cluster Topology: Independent Single-Node Clusters](#cluster-topology-independent-single-node-clusters)
-  - [Management Layer: Sidero Omni SaaS & omnictl](#management-layer-sidero-omni-saas--omnictl)
-  - [Dashboard & Workload Visibility: Headlamp](#dashboard--workload-visibility-headlamp)
-  - [Observability Architecture: Prometheus, Centralized Logs & Alerting](#observability-architecture-prometheus-centralized-logs--alerting)
-  - [GitOps Engine: Flux CD](#gitops-engine-flux-cd)
-  - [Operational Tooling Separation](#operational-tooling-separation)
-- [Networking And Ingress](#networking-and-ingress)
-  - [Omni Default CNI (Flannel) & Network Policies](#omni-default-cni-flannel--network-policies)
-  - [Ingress Controller, TLS, and DNS Automation](#ingress-controller-tls-and-dns-automation)
-- [Authentication And Authorization](#authentication-and-authorization)
-- [Secrets Management](#secrets-management)
-- [Storage And Backup](#storage-and-backup)
-  - [Storage Architecture & Volume Providers](#storage-architecture--volume-providers)
-  - [Backup Strategy & Disaster Recovery](#backup-strategy--disaster-recovery)
-- [GitOps Repository Layout](#gitops-repository-layout)
+- [Platform architecture](docs/architecture.md)
+- [Networking and ingress](docs/networking.md)
+- [Storage and backup](docs/storage.md)
+- [Flux group migration and rollback](runbooks/flux-apps.md)
+- [Utility image builds and promotion](images/README.md)
 - [Migration Sequence](#migration-sequence)
   - [Phase 0: Prerequisites & Omni Account Setup](#phase-0-prerequisites--omni-account-setup)
   - [Phase 1: Home 1 Cluster Bootstrap](#phase-1-home-1-cluster-bootstrap)
@@ -32,10 +20,54 @@
   - [Phase 7: Observability Stack](#phase-7-observability-stack)
     - [Phase 7A: Prometheus, Grafana & Alerting](#phase-7a-prometheus-grafana--alerting)
     - [Phase 7B: Centralized Logging with Loki & Grafana Alloy](#phase-7b-centralized-logging-with-loki--grafana-alloy)
-- [Stateful Application Data Migration Runbook](#stateful-application-data-migration-runbook)
+- [Stateful Application Data Migration Runbook](runbooks/migrate-compose-app.md)
 - [Workloads Remaining Outside Kubernetes Initially](#workloads-remaining-outside-kubernetes-initially)
 - [Validation And Exit Criteria](#validation-and-exit-criteria)
 - [Confirmed Decisions & Remaining Implementation Choices](#confirmed-decisions--remaining-implementation-choices)
+
+---
+
+## Improvement roadmap
+
+The phase numbers here refer to the project review. The migration checklist below tracks the original rollout separately.
+
+### Active work in recommended order
+
+**Phase 1 — Protect existing infrastructure (repository changes)**
+
+- [x] Protect critical PVCs and their namespaces from Flux pruning using the Home Assistant pattern. Keep the existing storage classes. Review reclaim policies on bound PVs individually before proposing changes.
+- [x] Replace the temporary HTTP server in the migration runbook with authenticated transfer, checksum verification and a rollback copy.
+- [x] Test emergency access on both clusters without Entra ID before retiring the static Headlamp admin tokens.
+- [x] Pin the Samba, Alpine init container and kubectl CronJob images to reviewed versions or digests.
+- [x] Flag namespace, PVC and PV removals in pull requests by comparing rendered resources against the base branch.
+
+The PR check warns about removals and stage moves. It also tracks the Grafana, Prometheus and Windmill releases because their charts manage storage. Flux prune protection on directly declared claims and namespaces cannot prevent manual deletion or Helm uninstall cleanup. For intentional decommissioning, verify backups and reclaim policies before deleting retained objects.
+
+In December 2026 both clusters switched the existing default `local-path` class to `Retain`. Home 1 retained 21 bound data PVs and Home 2 retained four. The two existing Termix VolSync caches kept `Delete`. All volume bindings and Vault policies were preserved. Home 2 also had a Released Samba PV. Investigate its history before cleanup. See the [retention and recovery notes](infrastructure/controllers/local-path/README.md#volume-paths-and-reclaim-behavior).
+
+Both Omni service-account contexts authorized administration and token requests without interactive Entra login. This check did not simulate a WAN outage. After rollout, follow the [Headlamp recovery checks](Bootstrap.md#emergency-breakglass-token-offline--recovery).
+
+**Phase 4 — Kubernetes CI validation only**
+
+- [x] Lint YAML syntax and duplicate keys.
+- [x] Validate built-in resources with strict Kubeconform schemas matching each Omni template. Skip CRDs and known custom resources.
+- [x] Test Flux substitutions with stage-specific variables and dummy values for ExternalSecret keys.
+
+**Phase 5 — Refactoring**
+
+- [x] Share media identity settings and PVC protection. Compare rendered workloads with the previous overlays.
+- [x] Define independent Flux application groups and keep the old parent from pruning workloads during transfer.
+- [x] Build the PIA and Hermes images locally and prepare the GHCR workflow.
+- [x] Separate architecture references and operational runbooks from the migration checklist.
+- [x] Verified all 166 workload inventory IDs after the handoff on both sites and restored parent pruning in `1750e73`.
+- [ ] Promote each image by digest after confirming registry access.
+
+### Deferred work
+
+- **Phase 2 — Disaster recovery.** Expand VolSync coverage, add database-consistent backups, document recovery objectives, test isolated restores and monitor backup freshness.
+- **Phase 3 — Observability and readiness.** Revisit Alertmanager, Loki, Alloy and missing startup and readiness probes. Leave Blackbox Exporter and new Grafana dashboards on hold.
+
+The remaining Phase 4 proposals are outside the current scope.
 
 ---
 
@@ -78,7 +110,7 @@ flowchart LR
 - [x] **Secrets Management**: Deployed External Secrets Operator connected to Azure Key Vault via Microsoft Entra Workload Identity Federation.
 - [x] **Structured Authentication (OIDC)**: Applied `Omni/clusters/patches/oidc-azure-ad.yaml` to enable Microsoft Entra ID authentication on `kube-apiserver`.
 - [x] **Control Plane RBAC**: Deployed `infrastructure/system-rbac/apiserver-kubelet.yaml` to authorize `apiserver-kubelet-client` for kubelet webhook authorization.
-- [x] **Headlamp Dashboard**: Deployed Headlamp with Flux UI plugin, Gateway API routing (`headlamp.talos-1.gwebs.ca`), Entra ID OIDC SSO, and a static breakglass token secret.
+- [x] **Headlamp Dashboard**: Deployed Headlamp with Flux UI plugin, Gateway API routing (`headlamp.talos-1.gwebs.ca`), Entra ID OIDC SSO, and emergency ServiceAccount access.
 
 ### Phase 2: Home 2 Cluster Bootstrap (`k8s-talos-2`) — COMPLETE
 
@@ -132,432 +164,6 @@ flowchart LR
 - [x] **Phase 7A — Metrics and Dashboards**: Both cluster overlays include Prometheus with node-exporter and kube-state-metrics. Grafana on Home 1 queries both clusters.
 - [ ] **Phase 7A — Workload Alerting**: Add Alertmanager, Prometheus alert rules, and Healthchecks.io heartbeats. Flux reconciliation error notifications already use Pushover.
 - [ ] **Phase 7B — Centralized Logging**: Deploy Loki on `k8s-talos-1` and Grafana Alloy DaemonSets on both clusters.
-
----
-
-## Purpose
-
-Migrate suitable homelab Docker Compose workloads running across two physical homes to **Talos Linux Kubernetes**, centrally managed through **Sidero Omni SaaS**.
-
-The architecture establishes **one independent single-node cluster in each home**, providing failure isolation and avoiding cross-WAN control-plane dependencies while maintaining a unified management and deployment model:
-
-- **Sidero Omni SaaS** provides the management plane for Talos lifecycle, OS upgrades, Kubernetes version management, and secure remote SideroLink tunnels.
-- **`omnictl`** provides administrative CLI access for machine registration, cluster templates, and credential provisioning.
-- **`kubectl` and K9s** provide day-to-day Kubernetes management through Omni's secure proxy.
-- **Headlamp** provides a user-friendly in-cluster Kubernetes dashboard for application monitoring, pod inspection, logs, and resource visibility.
-- **Flux CD** reconciles declarative infrastructure and application manifests from this monorepo.
-- **Ansible** configures Ubuntu VM baselines and remaining Docker Compose workloads. It also contains a playbook for standalone Tailscale router VMs.
-
----
-
-## Current Environment Summary
-
-- **Home 1 (`pve-1`)**: Primary VM infrastructure, including `Docker-1`, `DNS-1`, `Plex-1`, `Gaming-1`, and the native Proxmox ZFS storage pool.
-- **Home 2 (`pve-2`)**: Secondary VM infrastructure, including `Docker-2` and `DNS-2`.
-- **Inter-Site Networking**: The cluster configs deploy standalone Tailscale gateways on the Talos nodes. Omni also declares static routes through the Ubuntu router VMs.
-- **Kubernetes Nodes**:
-  - `k8s-talos-1`: node `192.168.10.15`, Home 1.
-  - `k8s-talos-2`: node `192.168.15.15`, Home 2.
-- **Application State**: Legacy workloads use host-local `/Apps/...` bind mounts.
-- **Storage**:
-  - Native Proxmox ZFS on `pve-1`.
-  - VirtioFS shares the `Vault` mapping directly with `talos-1`, mounted at `/var/mnt/vault`.
-  - In-cluster Samba on `k8s-talos-1` mounts the VirtioFS volume and serves SMB on node port 445.
-- **Ingress & TLS**: Traefik Gateway API with Let's Encrypt DNS-01 challenges through Azure DNS.
-- **Identity & Secrets**: Microsoft Entra ID provides identity; Azure Key Vault stores sensitive configuration.
-
----
-
-## Target Architecture
-
-### Cluster Topology: Independent Single-Node Clusters
-
-A stretched Kubernetes cluster across residential WAN links would introduce etcd latency, quorum-loss, and split-brain risks. Instead, run **two independent single-node clusters**:
-
-```text
-               +-------------------------------------------+
-               |             Sidero Omni (SaaS)            |
-               |       https://omni.siderolabs.com         |
-               +---------------------+---------------------+
-                                     |
-                         SideroLink WireGuard
-                                     |
-                +--------------------+--------------------+
-                |                                         |
-        +-------v-------------+                  +--------v------------+
-        | Home 1 / pve-1      |                  | Home 2 / pve-2      |
-        | k8s-talos-1          |                  | k8s-talos-2          |
-        | 192.168.10.15        |                  | 192.168.15.15        |
-        | Traefik, Flux,       |                  | Traefik, Flux,       |
-        | Headlamp, apps,      |                  | Headlamp, apps,      |
-        | central observability|                  | local services      |
-        +----------+----------+                  +----------+----------+
-                   ^                                        ^
-                   |                                        |
-                   +========== Tailscale site-to-site =====+
-```
-
-| Node | Cluster | Location | Role | Scheduling | Primary Workload Scope |
-|---|---|---|---|---|---|
-| `talos-1` | `k8s-talos-1` | Home 1 (`pve-1`) | Control plane | Workloads enabled | Web apps, developer tools, media, central observability |
-| `talos-2` | `k8s-talos-2` | Home 2 (`pve-2`) | Control plane | Workloads enabled | Home services, secondary tooling, standby workloads |
-
-Benefits:
-1. **Failure isolation**: If either home loses power or internet, the other cluster continues running.
-2. **Simple storage**: Local volumes avoid distributed-storage complexity and WAN locking.
-3. **Efficient scheduling**: Control-plane nodes are schedulable, avoiding dedicated worker VMs in this small environment.
-4. **Independent maintenance**: Either cluster can be rebooted or upgraded without taking down the other.
-
-### Management Layer: Sidero Omni SaaS & omnictl
-
-- Talos VMs boot using Omni-generated media configured with the Omni registration URL and secure token.
-- Each machine establishes an outbound SideroLink WireGuard tunnel to Omni; Kubernetes and Talos API ports are not exposed publicly.
-- Clusters are defined declaratively with Omni Cluster Templates.
-- Single-node cluster templates enable workload scheduling on control-plane nodes.
-- `omnictl cluster template sync -f ...` applies declarative specifications.
-- `omnictl cluster upgrade ...` manages OS and Kubernetes upgrades.
-- `omnictl kubeconfig -c <cluster>` generates a kubeconfig routed through the Omni proxy.
-- `omnictl talosconfig` generates client configuration for Talos API operations.
-
-### Dashboard & Workload Visibility: Headlamp
-
-- Headlamp is deployed through Flux in each cluster.
-- It is exposed through Gateway API hostnames such as `headlamp.talos-1.gwebs.ca` and `headlamp.talos-2.gwebs.ca`.
-- Microsoft Entra ID OIDC protects the UI.
-- RBAC limits users to authorized Kubernetes resources.
-- Omni remains the tool for Talos machine lifecycle; Headlamp is for workload inspection; Flux remains the authoritative deployment mechanism.
-
-### Observability Architecture: Prometheus, Centralized Logs & Alerting
-
-Observability is designed around the small scale of the environment and the single-node failure model. The chosen metrics architecture is **self-hosted Prometheus**, not Azure Managed Prometheus, vmagent, or a remote-write pipeline.
-
-Prometheus and Grafana are defined in [the monitoring manifests](apps/base/monitoring/). The topology below includes the planned Alertmanager, Healthchecks.io, Loki, and Alloy rollout.
-
-#### Metrics and alerting topology
-
-- Run **one Prometheus per home** so collection continues independently during link outages.
-- Grafana queries Home 1 locally and Home 2 through the Tailscale Kubernetes operators. Restrict tailnet access to prometheus-talos-2 on TCP 9090 to trusted clients. The API has no separate login.
-- Deploy `node-exporter` and `kube-state-metrics` on both clusters.
-- Scrape kubelet/cAdvisor and selected application endpoints, including Traefik, cert-manager, and VolSync, after verifying endpoint reachability and authentication.
-- Add a stable `cluster` label to every target: `k8s-talos-1` or `k8s-talos-2`.
-- Start with a 60-second scrape interval and tune only after observing real ingestion and resource use.
-- Begin with 30 days of local Prometheus retention on a persistent `local-path` PVC.
-- Run Grafana and a separate Alertmanager instance on `k8s-talos-1`.
-- Store Prometheus scrape configuration, rule files, Alertmanager configuration, Grafana datasources, dashboards, and routing resources declaratively in Git.
-- Use the Healthchecks.io external heartbeat mechanism for out-of-band node and cross-site failure detection.
-
-```mermaid
-flowchart TD
-    subgraph Home1["Home 1 — k8s-talos-1"]
-        N1["node-exporter + kube-state-metrics"]
-        P["Prometheus<br/>30-day local retention"]
-        A["Alertmanager"]
-        G["Grafana"]
-        L["Loki (Phase 7B)"]
-        N1 --> P
-        P --> A
-        P --> G
-        G --> L
-    end
-
-    subgraph Home2["Home 2 — k8s-talos-2"]
-        P2["Home 2 Prometheus"]
-        N2["node-exporter + kube-state-metrics"]
-    end
-
-    N2 --> P2
-    P2 -- "Queries via Tailscale" --> G
-    P -- "Alert notifications" --> A
-    A -- "Pushover" --> PUSH["Pushover"]
-    H1["Healthchecks.io"] --> PUSH
-    C1["Heartbeat CronJob<br/>on each cluster"] --> H1
-```
-
-#### Prometheus and Alertmanager responsibilities
-
-- **Prometheus** scrapes metrics, stores time series, evaluates alert rules, and exposes PromQL.
-- **Alertmanager** groups, deduplicates, silences, and routes alerts from Prometheus to Pushover.
-- **Grafana** provides dashboards and metric/log exploration. Grafana's built-in alerting is not the primary alert evaluator in this design.
-- **Healthchecks.io** is the external watcher for failures that would also take down the local monitoring stack.
-
-#### Single-node failure model and limitations
-
-- Prometheus, Grafana, and Alertmanager on `k8s-talos-1` are unavailable if Home 1 or its cluster is down.
-- Healthchecks.io heartbeat checks continue to detect missed cluster heartbeats without relying on either local monitoring stack.
-- The Home 2 heartbeat job also checks cross-site reachability to Home 1, so a Tailscale site-to-site failure can be detected independently of Prometheus.
-- During a link outage Home 2 retains its own history. Grafana can query it again when connectivity returns.
-- Back up the Prometheus PVC where practical, and size its storage based on observed ingestion and retention requirements.
-- Omni's SideroLink connection status is supplementary operational information. Do not assume it automatically sends Pushover notifications unless a separate integration is explicitly configured.
-
-#### Cost and resource profile
-
-- Prometheus, Alertmanager, and Grafana OSS are self-hosted software; this design does not incur Azure Monitor metrics-ingestion charges.
-- There is no per-sample Azure ingestion bill in this architecture.
-- Local CPU, RAM, disk, electricity, and backup capacity remain the relevant costs.
-- Plan an initial combined budget of roughly 1–2 GiB RAM for local Prometheus, Grafana, Alertmanager, and related monitoring components on `talos-1`; validate with actual usage before enforcing resource limits.
-- Do not deploy VictoriaMetrics, vmagent, Azure Monitor Workspace, a remote-write pipeline, or Prometheus Operator solely for the initial implementation.
-
-#### Centralized logging
-
-- Deploy single-binary Grafana Loki on `k8s-talos-1`.
-- Deploy Grafana Alloy as a DaemonSet on both clusters to collect container logs from `/var/log/pods`.
-- Enrich logs with `cluster`, `namespace`, `pod`, `container`, and stream labels.
-- Send Home 2 logs to Loki on Home 1 over Tailscale.
-- Start with 14–30 days of log retention and a persistent local volume.
-- Grafana uses Prometheus for metrics and Loki for logs.
-
-### GitOps Engine: Flux CD
-
-Flux runs inside each cluster and continuously reconciles desired state from the Git repository:
-
-- One monorepo shares common infrastructure and application definitions.
-- Each cluster has its own root `Kustomization` and overlay.
-- Cluster-specific storage, replicas, node selectors, and environment settings remain in overlays.
-- Renovate can propose Helm chart and image updates.
-- GitHub Actions validates YAML/Kustomize changes before merge.
-
-Bootstrap ordering:
-1. Apply the Flux namespace, CRDs, and controllers.
-2. Apply cluster root GitOps resources once the CRDs are registered.
-3. After bootstrap, make desired-state changes through Git rather than manual UI edits.
-
-Use server-side apply where required by CRD ownership, validate chart values against their upstream schema, and keep control-plane schedulability declarative in Omni/Talos configuration.
-
-### Operational Tooling Separation
-
-| Tool / Layer | Responsibility | Interface |
-|---|---|---|
-| **Sidero Omni** | Talos provisioning, machine state, OS and Kubernetes upgrades | Omni SaaS UI / `omnictl` |
-| **Flux CD** | Declarative reconciliation of infrastructure, observability, and apps | Git commits / PRs |
-| **Headlamp** | Live Kubernetes workload inspection and diagnostics | `headlamp.<cluster>.gwebs.ca` |
-| **Prometheus** | Metrics scraping, time-series storage, PromQL, alert-rule evaluation | `prometheus.monitoring.svc:9090` |
-| **Alertmanager** | Alert grouping, deduplication, silencing, and Pushover routing | `alertmanager.monitoring.svc:9093` |
-| **Grafana** | Metrics and logs dashboards / exploration | `grafana.talos-1.gwebs.ca` |
-| **Grafana Alloy** | Kubernetes container log collection | DaemonSet on both clusters |
-| **Grafana Loki** | Centralized log storage and LogQL query engine | `loki.monitoring.svc:3100` |
-| **Healthchecks.io** | Out-of-band dead-man's switch and site-to-site heartbeat checks | External service / Pushover |
-| **Pushover** | Mobile and desktop alert delivery | Pushover app |
-| **Ansible** | Proxmox host layer, PBS jobs, and Tailscale routing | SSH / playbooks |
-
----
-
-## Networking And Ingress
-
-### Omni Default CNI (Flannel) & Network Policies
-
-The clusters use the Talos/Omni default Flannel CNI with native NetworkPolicy enforcement enabled:
-
-- Flannel provides lightweight pod networking without a heavier eBPF CNI stack.
-- Standard `kube-proxy` remains enabled.
-- Each cluster is single-node, so pod-to-pod traffic is host-local.
-- Native NetworkPolicies enforce both ingress and egress restrictions.
-- Restrict workloads from reaching private LAN infrastructure unless explicitly required.
-- Allow only necessary DNS, HTTPS, and application-specific egress.
-- Use explicit namespace security labels where privileged or host-level access is required.
-
-Example egress policy pattern (adjust DNS selectors and CIDR exclusions to the actual cluster networks before applying):
-
-```yaml
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: isolate-from-lan
-  namespace: default
-spec:
-  podSelector:
-    matchLabels:
-      security: restricted-egress
-  policyTypes:
-    - Egress
-  egress:
-    - to:
-        - namespaceSelector: {}
-          podSelector:
-            matchLabels:
-              k8s-app: kube-dns
-      ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except:
-              - 192.168.0.0/16
-              - 10.0.0.0/8
-              - 172.16.0.0/12
-      ports:
-        - protocol: TCP
-          port: 443
-        - protocol: TCP
-          port: 80
-```
-
-### Ingress Controller, TLS, and DNS Automation
-
-Traffic enters each cluster on its fixed node IP and is routed by Traefik:
-
-- Traefik is deployed using the official Helm chart through Flux.
-- Traefik binds ports `80` and `443` using `hostPort`.
-- Gateway API (`GatewayClass`, `Gateway`, `HTTPRoute`) is the primary routing standard.
-- cert-manager obtains wildcard certificates through Let's Encrypt DNS-01 challenges using Azure DNS.
-- `external-dns` may be used later for DNS synchronization if required.
-
-Hostname separation is strict:
-
-- Home 1: `<app>.talos-1.gwebs.ca`
-- Home 2: `<app>.talos-2.gwebs.ca`
-
-Shared routes use the local cluster's hostname through Flux `CLUSTER_DOMAIN` substitution. `CLUSTER_NAME` identifies the cluster in kubeconfig contexts, metrics, and notifications.
-
-Wildcard certificates:
-- `k8s-talos-1`: `*.talos-1.gwebs.ca`
-- `k8s-talos-2`: `*.talos-2.gwebs.ca`
-
-The certificates are stored in the Traefik namespace and attached to each cluster's `traefik-gateway` HTTPS listener.
-
----
-
-## Authentication And Authorization
-
-### Omni Control Plane Access
-
-- Protect Omni SaaS with MFA and single sign-on.
-- Store the `omnictl` API token securely outside Git.
-
-### Kubernetes API Access
-
-- Generate kubeconfig with `omnictl kubeconfig -c <cluster>`.
-- Route API access through Omni's SideroLink proxy; do not expose Kubernetes API ports publicly.
-- Use Microsoft Entra ID OIDC authentication. The current [administrator binding](infrastructure/configs/headlamp/oidc-rbac.yaml) grants access to the user supplied through `OIDC_ADMIN_EMAIL`.
-- Group-based Kubernetes RBAC remains a planned option.
-
-### Headlamp and Grafana Access
-
-- Expose Headlamp separately on each cluster through Gateway API and wildcard TLS.
-- Protect Headlamp and Grafana with Microsoft Entra ID OIDC.
-- Grafana assigns new users `Viewer` by default and keeps organization roles managed in Grafana. [Grafana Helm values](apps/base/monitoring/grafana/grafana.yaml)
-
----
-
-## Secrets Management
-
-Use Azure Key Vault as the runtime secret source of truth:
-
-1. **Azure Key Vault** stores application passwords, API tokens, database credentials, OAuth credentials, Pushover credentials, and Healthchecks.io ping URLs/UUIDs.
-2. **External Secrets Operator (ESO)** runs in both clusters and synchronizes secrets into Kubernetes `Secret` resources.
-3. **Entra Workload Identity** lets ESO exchange service-account tokens for Azure access. Each cluster has its own issuer and federated credential.
-4. Keep recovery material such as Talos credentials and breakglass access in private storage outside Git.
-
-Never commit plaintext credentials, Pushover tokens, Healthchecks.io ping UUIDs, Entra client secrets, or Restic passwords.
-
----
-
-## Storage And Backup
-
-### Storage Architecture & Volume Providers
-
-| Storage Type | Purpose | Implementation |
-|---|---|---|
-| Node-local PVCs | Databases, app configs, SQLite, monitoring data | Rancher Local Path Provisioner (`local-path`) |
-| Native host ZFS | Media, Lightroom, downloads, bulk files | Proxmox ZFS shared to `talos-1` through VirtioFS |
-| Volume replication | Offsite and cross-cluster PVC copies | VolSync with Restic |
-| LAN SMB | Desktop and client file access | In-cluster Samba on `k8s-talos-1` |
-| VM backups | Recovery of Talos VMs | Proxmox Backup Server |
-| Offsite archives | Encrypted recovery data | Azure Blob Storage (`gjtalossa`) |
-
-### Native Proxmox ZFS & VirtioFS Integration on `talos-1`
-
-- Proxmox ZFS pool resides on `pve-1`.
-- Directory mapping `Vault` points to `/mnt/Vault`.
-- VirtioFS shares the mapping with `talos-1`; Talos mounts it at `/var/mnt/vault`.
-- Kubernetes exposes the dataset through `vault-storage` PVs and PVCs.
-- Media workloads use claims backed by the shared media path for downloads, libraries, and Plex.
-- Samba binds `samba-vault-pvc` to `vault-pv` and exports the relevant folders to LAN clients.
-
-Benefits:
-1. POSIX filesystem semantics support atomic hardlinks between download and media library paths.
-2. VirtioFS avoids routing bulk data through a separate SMB VM.
-3. Samba runs as a GitOps-managed workload rather than a dedicated Ubuntu VM.
-4. The stack uses standard PV/PVC resources rather than requiring an additional SMB CSI driver.
-
-### Backup Strategy & Disaster Recovery
-
-1. **Talos and etcd state**: Omni-managed etcd snapshots with suitable object-storage retention.
-2. **Proxmox Backup Server**: Nightly image-level backups of both Talos VMs.
-3. **Application state**: VolSync with Restic for important PVCs, uploading encrypted repositories to Azure Blob Storage and optionally replicating to warm-standby PVCs.
-4. **GitOps desired state**: Flux manifests are the source of truth for rebuilding cluster configuration and applications.
-5. **Monitoring state**: Back up the Prometheus PVC and Grafana configuration/dashboard state where practical. Rebuildable configuration should remain in Git.
-
-For Local Path volumes, VolSync uses `copyMethod: Direct` where configured so the data mover accesses the PVC without requiring a CSI snapshot driver. Store Azure credentials and the Restic repository password in Key Vault and synchronize them via ESO.
-
----
-
-## GitOps Repository Layout
-
-The following shows the checked-in layout for shared infrastructure, per-cluster entrypoints, and monitoring.
-
-```text
-K8s/
-├── clusters/
-│   ├── k8s-talos-1/
-│   │   ├── flux-system/
-│   │   ├── infra-controllers.yaml
-│   │   ├── infra-configs.yaml
-│   │   ├── apps.yaml
-│   │   └── kustomization.yaml
-│   └── k8s-talos-2/
-│       ├── flux-system/
-│       ├── infra-controllers.yaml
-│       ├── infra-configs.yaml
-│       ├── apps.yaml
-│       └── kustomization.yaml
-├── infrastructure/
-│   ├── controllers/
-│   │   ├── cert-manager/
-│   │   ├── external-secrets/
-│   │   ├── gateway-api/
-│   │   ├── local-path/
-│   │   ├── metrics-server/
-│   │   ├── tailscale/
-│   │   ├── traefik/
-│   │   └── volsync/
-│   ├── configs/
-│   │   ├── cert-manager/
-│   │   ├── external-secrets/
-│   │   ├── headlamp/
-│   │   ├── notifications/
-│   │   ├── priority-classes/
-│   │   ├── system-rbac/
-│   │   ├── tailscale/
-│   │   └── traefik/
-│   └── overlays/
-│       ├── k8s-talos-1/
-│       │   ├── samba/
-│       │   └── storage-vault/
-│       └── k8s-talos-2/
-├── apps/
-│   ├── base/
-│   │   └── monitoring/
-│   │       ├── prometheus.yaml
-│   │       ├── grafana/
-│   │       ├── k8s-talos-1/
-│   │       └── k8s-talos-2/
-│   ├── k8s-talos-1/
-│   └── k8s-talos-2/
-└── Omni/
-    ├── classes/
-    ├── clusters/
-    │   └── patches/
-    └── media/
-```
-
-Implementation notes:
-- The shared Prometheus Helm release enables `node-exporter` and `kube-state-metrics`. Both cluster app overlays include that release and a cluster-specific kubelet CA.
-- The Home 1 monitoring overlay adds Grafana. The Home 2 overlay exposes its Prometheus to Grafana through a Tailscale service.
-- Planned work includes Alertmanager and Loki in Home 1, plus Healthchecks.io heartbeat CronJobs and Grafana Alloy in both clusters.
-- Do not introduce Prometheus Operator solely to manage this initial single-Prometheus setup; use declarative ConfigMaps/Secrets and standard Deployments/Services.
 
 ---
 
@@ -663,7 +269,7 @@ Phase 7 is split into two stages:
    - kubelet/cAdvisor on both clusters, after validating secure access.
    - Traefik metrics on each cluster.
    - cert-manager and VolSync metrics where enabled.
-   - Optional blackbox/TCP probes for cross-site connectivity.
+   - Blackbox probes for cross-site connectivity are on hold.
 6. Add a stable `cluster` label to every target:
    - `cluster="k8s-talos-1"`
    - `cluster="k8s-talos-2"`
@@ -700,7 +306,7 @@ Phase 7 is split into two stages:
 2. On `k8s-talos-2`, test reachability to `192.168.10.15` through the tunnel.
 3. Ping the corresponding Healthchecks.io site-to-site check only when the connectivity test succeeds.
 4. Configure the external checks to notify Pushover when cross-site heartbeats stop.
-5. Optionally add an in-cluster blackbox exporter or equivalent Prometheus probe for reachability and latency dashboards.
+5. Leave Blackbox Exporter and new reachability dashboards on hold.
 6. Monitor the Tailscale gateway workload's readiness, restart count, CPU, and memory where metrics are available.
 7. Omni SideroLink status is supplementary; it is not a substitute for the explicit LAN site-to-site heartbeat checks.
 
@@ -734,7 +340,7 @@ Implementation guidance:
 
 #### 7A.7: Initial Grafana Dashboard Catalog
 
-Provision dashboards with a top-level `$cluster` variable:
+Keep existing dashboards. New dashboards are on hold. The following catalog is for future reference:
 
 - Multi-Cluster Overview and Resource Headroom.
 - Kubernetes Workloads and Pod Health.
@@ -788,7 +394,7 @@ Provision dashboards with a top-level `$cluster` variable:
 #### 7B.4: Grafana Loki Integration and LogQL
 
 1. Provision Loki as a Grafana datasource.
-2. Add a Loki Log Explorer dashboard.
+2. Use Grafana Explore for log queries. A dedicated dashboard is on hold.
 3. Provide useful label filters for cluster, namespace, pod, container, and stream.
 4. Add selected LogQL alert rules only where the signal is actionable and low-noise.
 5. Keep labels bounded; do not use unbounded values such as request IDs or arbitrary user identifiers as Loki labels.
@@ -801,111 +407,6 @@ Provision dashboards with a top-level `$cluster` variable:
 4. Simulate a short Tailscale interruption and verify Alloy resumes shipping after connectivity returns.
 5. Confirm Loki compaction and retention remove expired data.
 6. Verify Grafana can query Prometheus and Loki side by side.
-
----
-
-## Stateful Application Data Migration Runbook
-
-When migrating stateful workloads from Docker Compose VMs to Kubernetes Local Path PVCs, prefer direct LAN streaming rather than routing large data transfers through the Kubernetes API proxy.
-
-### Why LAN Direct Streaming?
-
-1. Preserves SQLite databases, configuration files, blobs, and application state as files.
-2. Avoids large `kubectl cp` or `kubectl exec` streams through remote API proxies.
-3. Uses the local LAN between Docker VMs and Talos nodes for high-throughput transfer.
-
-### End-to-End Migration Procedure
-
-#### Step 1: Quiesce the Source Container
-
-```bash
-sudo docker stop <app_name>
-sudo docker update --restart=no <app_name>
-```
-
-#### Step 2: Archive and Expose Over LAN
-
-```bash
-sudo rm -f /tmp/<app_name>_backup.tar
-sudo tar -C /Apps/<App_Folder> -cf /tmp/<app_name>_backup.tar .
-sudo chmod 644 /tmp/<app_name>_backup.tar
-nohup python3 -m http.server 9999 --directory /tmp > /tmp/http.log 2>&1 &
-ss -tulpn | grep 9999
-```
-
-#### Step 3: Deploy the PVC and Scale the Workload to Zero
-
-```bash
-kubectl apply -k K8s/apps/base/<app_name>
-kubectl scale deploy/<app_name> --replicas=0 -n <app_name>
-```
-
-#### Step 4: Launch an Ephemeral Transfer Pod
-
-```yaml
-apiVersion: v1
-kind: Pod
-metadata:
-  name: <app_name>-transfer
-  namespace: <app_name>
-spec:
-  securityContext:
-    fsGroup: 1000
-  containers:
-    - name: transfer
-      image: <app_image>
-      command: ["sh", "-c", "sleep 3600"]
-      volumeMounts:
-        - name: data
-          mountPath: /data
-  volumes:
-    - name: data
-      persistentVolumeClaim:
-        claimName: <app_name>-data
-```
-
-Wait for the pod to become ready before transferring data.
-
-#### Step 5: Stream and Extract Over the Local LAN
-
-```bash
-kubectl exec -n <app_name> <app_name>-transfer -- sh -c "find /data -mindepth 1 -delete"
-kubectl exec -n <app_name> <app_name>-transfer -- sh -c \
-  "curl -fsS http://<DOCKER_VM_IP>:9999/<app_name>_backup.tar | tar -C /data -xpf -"
-kubectl exec -n <app_name> <app_name>-transfer -- du -sh /data
-```
-
-Verify transfer integrity and extracted files before starting the workload.
-
-#### Step 6: Fix Permissions and Configuration
-
-Update hostnames and URLs that refer to the old Docker VM, then set the expected UID/GID:
-
-```bash
-kubectl exec -n <app_name> <app_name>-transfer -- \
-  chown -R 1000:1000 /data
-```
-
-Use the UID/GID required by the specific workload, not a blanket value where it does not apply.
-
-#### Step 7: Clean Up and Start the Workload
-
-```bash
-kubectl delete pod <app_name>-transfer -n <app_name> --now
-ssh <user>@<DOCKER_VM_IP> \
-  'sudo pkill -f "python3 -m http.server 9999" || true; sudo rm -f /tmp/<app_name>_backup.tar'
-kubectl scale deploy/<app_name> --replicas=1 -n <app_name>
-kubectl logs -n <app_name> deploy/<app_name> -f
-```
-
-Verify application health and access through the new cluster hostname.
-
-#### Step 8: GitOps Decommissioning
-
-1. Move the legacy Docker Compose folder into the archive.
-2. Remove the old container from the relevant Ansible playbook.
-3. Update Homepage bookmarks and service URLs.
-4. Keep a verified backup until the Kubernetes workload has passed its acceptance checks.
 
 ---
 

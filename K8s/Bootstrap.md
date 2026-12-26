@@ -295,7 +295,7 @@ kubectl --context admin@k8s-talos-2 apply -k K8s/clusters/k8s-talos-2
 1. **Flux Root (`flux-system`)**: Starts up and pulls `https://github.com/GabrielJean/HomeLab.git` anonymously over HTTPS.
 2. **Stage 1 (`infra-controllers`)**: Reconciles CRD bundles and core operators using Flux's server-side apply (Gateway API, cert-manager, External Secrets Operator, Traefik, Local Path Storage, Metrics Server, Tailscale, VolSync).
 3. **Stage 2 (`infra-configs`)**: Once controllers are ready, reconciles `ClusterSecretStore`, `cluster-secrets` via Workload Identity, Let's Encrypt `ClusterIssuer`, wildcard TLS `Certificate`, dynamic RBAC, and Headlamp dashboard.
-4. **Stage 3 (`apps`)**: Reconciles cluster workloads under `K8s/apps/` with dependencies guaranteed.
+4. **Stage 3 (`apps`)**: Creates the site’s `apps-*` Kustomizations. Check each group separately using the [handoff runbook](runbooks/flux-apps.md).
 
 ---
 
@@ -305,7 +305,7 @@ kubectl --context admin@k8s-talos-2 apply -k K8s/clusters/k8s-talos-2
 ```bash
 kubectl --context admin@<cluster> -n flux-system get kustomizations
 ```
-All entries (`flux-system`, `infra-controllers`, `infra-configs`, `apps`) should report **`READY: True`**.
+All entries (`flux-system`, `infra-controllers`, `infra-configs`, `apps` and each `apps-*` group) should report **`READY: True`**.
 
 ### 2. Verify External Secrets & Key Vault Sync
 ```bash
@@ -330,10 +330,26 @@ kubectl --context admin@<cluster> get clusterrolebinding oidc-admin -o jsonpath=
 - Full cluster visibility and a dedicated **Flux** GitOps sidebar tab will be available.
 
 #### Emergency Breakglass Token (Offline / Recovery)
-If Microsoft Entra ID or external WAN is ever offline, log in using the static breakglass token:
+Use an existing independent administrator kubeconfig. The Omni service-account contexts work without an interactive Entra login while the Omni proxy is reachable. For a WAN outage, prepare and test a direct LAN admin context separately and keep it in secure offline storage.
+
+Choose the affected context explicitly. Verify API access and permission before requesting a token.
+
 ```bash
-kubectl --context admin@<cluster> get secret -n headlamp headlamp-breakglass-token -o jsonpath='{.data.token}' | base64 --decode
-echo ""
+context=admin@k8s-talos-1  # or admin@k8s-talos-2
+kubectl --context "$context" get nodes
+kubectl --context "$context" -n headlamp auth can-i create serviceaccounts/token
+```
+
+If the check returns `yes` and Headlamp access is needed, run this in a private, unrecorded terminal. Pipe the result directly into a local clipboard utility (Linux Wayland example).
+
+```bash
+kubectl --context "$context" -n headlamp create token headlamp-breakglass --duration=10m | wl-copy --trim-newline
+```
+
+Use token login on the matching site's Headlamp, clear the clipboard with `wl-copy --clear` and sign out after recovery. Keep tokens out of logs and clipboard history. If the UI is unavailable, use the administrator context directly. After the migration, verify each context returns no object for:
+
+```bash
+kubectl --context "$context" -n headlamp get secret headlamp-breakglass-token --ignore-not-found -o name
 ```
 
 ---

@@ -35,7 +35,7 @@ spec:
       create: true
       name: local-path
       defaultClass: true
-      reclaimPolicy: Delete
+      reclaimPolicy: Retain
       volumeBindingMode: WaitForFirstConsumer
       pathPattern: "{{ .PVC.Namespace }}/{{ .PVC.Name }}"
       annotations:

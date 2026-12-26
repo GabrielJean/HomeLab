@@ -148,11 +148,7 @@ The following secrets must exist in Azure Key Vault (`https://gjtaloskv.vault.az
    If the Entra ID client secret has expired, Microsoft returns:
    `AADSTS7000222: The provided client secret keys are expired. Visit the Azure portal to create new keys for your app...`
 3. **Emergency Recovery (Breakglass)**:
-   If Entra ID login fails due to an expired secret, log into Headlamp immediately using the breakglass token:
-   ```bash
-   kubectl get secret -n headlamp headlamp-breakglass-token -o jsonpath='{.data.token}' | base64 --decode
-   echo ""
-   ```
+   Use the [short-lived Headlamp access procedure](../../../Bootstrap.md#emergency-breakglass-token-offline--recovery) for the affected cluster.
 4. **Renewal Procedure (When October 2028 arrives)**:
    1. Open **Microsoft Entra ID** ➔ **App registrations** ➔ `e1d55ddd-3453-4a91-9842-aa7d7dc620a3`.
    2. Navigate to **Certificates & secrets** ➔ **+ New client secret**.

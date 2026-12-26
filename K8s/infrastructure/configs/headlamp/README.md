@@ -63,7 +63,7 @@ K8s/infrastructure/configs/headlamp/
 ├── helmrelease.yaml               # Headlamp HelmRelease (v0.46.0, Flux plugin, Gateway API, OIDC)
 ├── external-secret.yaml           # ExternalSecret syncing client secret & templating multi-cluster kubeconfig
 ├── oidc-rbac.yaml                 # ClusterRoleBinding granting cluster-admin to Entra ID users
-├── rbac-admin.yaml                # Emergency breakglass ServiceAccount & static token
+├── rbac-admin.yaml                # Emergency breakglass ServiceAccount and binding
 └── kustomization.yaml             # Kustomize entrypoint bundling all manifests
 ```
 
@@ -447,17 +447,11 @@ Permissions are granted using Kubernetes `ClusterRoleBinding` resources:
 - **Kubelet-to-API Server Binding** ([`system-rbac/apiserver-kubelet.yaml`](../system-rbac/apiserver-kubelet.yaml)):
   Binds `apiserver-kubelet-client` to `system:kubelet-api-admin` for kubelet webhook authorization.
 - **Emergency Breakglass Binding** ([`rbac-admin.yaml`](rbac-admin.yaml)):
-  Provides a static ServiceAccount `headlamp-breakglass` and Secret `headlamp-breakglass-token` for emergency cluster recovery when OIDC or external internet is unavailable.
+  Grants cluster-admin to the dedicated `headlamp-breakglass` ServiceAccount. Keep it out of Pod specs. Restrict who can create Pods or request tokens in this namespace.
 
 ### Retrieving the Breakglass Token
 
-If OIDC is ever offline, log in with the breakglass token:
-
-```bash
-kubectl get secret -n headlamp headlamp-breakglass-token -o jsonpath='{.data.token}' | base64 --decode
-echo ""
-```
-Paste this token into the Headlamp login page to regain full administrative control.
+Follow the [short-lived access procedure](../../../Bootstrap.md#emergency-breakglass-token-offline--recovery) for the affected cluster. After Flux reconciles, verify the legacy Secret is absent on both sites and discard stored copies.
 
 ---
 
