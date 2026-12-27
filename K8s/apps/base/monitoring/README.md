@@ -36,6 +36,8 @@ Store the full ping URL for `K8s-S2S-Tailscale` in `gjtaloskv` as `healthchecks-
 
 ## Application liveness
 
+Prometheus scrapes the kubelet on the local node's LAN address using its service account and the site's public Talos kubelet CA. If Talos rotates the serving CA, confirm the new CA through an authenticated node read and verify the node's TLS certificate before replacing the monitoring overlay's `kubelet-ca.yaml`.
+
 The **App liveness · rolling 5 minutes** graph on each Talos Applications dashboard shows the share of successful kubelet liveness probes, grouped by workload. Apps with no liveness probe or no running pods produce no new samples. The graph measures liveness from the kubelet's perspective and does not exercise the ingress route.
 
 The recording rule `workload:prober_probe_total:rate5m` keeps per-second probe rates by `cluster`, `namespace`, `workload`, and `result` for future alerts. The scrape itself is tracked by `up{job="kubelet-liveness"}`.

@@ -2,7 +2,7 @@
 
 Work in `K8s/` and `Ansible/`. Include `Docker/` and `.github/workflows/` when a change affects their integration. Leave `Archives/` out of searches, validation, and edits. Preserve unrelated worktree changes.
 
-Use the current manifests, playbooks, and workflows to determine what Git deploys. Read the nearest component README for operational context. [README.md](README.md) describes the repo, and [K8s/PLAN.md](K8s/PLAN.md) tracks the migration and planned work.
+Use the current manifests, playbooks, and workflows to determine what Git deploys. Read [K8s/docs/architecture.md](K8s/docs/architecture.md) when you need Kubernetes-wide context, including site topology, workload placement, Flux ownership, networking, storage, or monitoring. Read the nearest component README for operational procedures. [README.md](README.md) describes the repo, and [K8s/PLAN.md](K8s/PLAN.md) tracks planned work and migration history.
 
 ## Kubernetes
 
