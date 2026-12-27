@@ -1,6 +1,19 @@
 # Networking and ingress
 
-## Omni Default CNI (Flannel) & Network Policies
+[Architecture overview](architecture.md)
+
+## Contents
+
+- [Networking and traffic](#networking-and-traffic)
+  - [Network policies](#network-policies)
+  - [Web ingress, certificates, and DNS](#web-ingress-certificates-and-dns)
+  - [Tailnet and LAN routing](#tailnet-and-lan-routing)
+
+## Networking and traffic
+
+Flannel provides the pod network, kube-proxy implements Kubernetes Service routing, and Talos enforces NetworkPolicies. Apps normally use ClusterIP Services. Workloads that need a node port, LAN broadcast, device, or host routing use explicit host ports or host networking. Namespace security settings and workload policies define the permissions needed for those exceptions. [Networking and ingress](networking.md)
+
+### Network policies
 
 The clusters use the Talos/Omni default Flannel CNI with native NetworkPolicy enforcement enabled:
 
@@ -51,25 +64,14 @@ spec:
           port: 80
 ```
 
-## Ingress Controller, TLS, and DNS Automation
+### Web ingress, certificates, and DNS
 
-Traffic enters each cluster on its fixed node IP and is routed by Traefik:
+The web request path is **site DNS → Talos node → Traefik Gateway → HTTPRoute → Service → pod**. Traefik binds node ports 80 and 443 with `hostPort`, redirects HTTP to HTTPS, and serves the `traefik/traefik-gateway` listeners. The Gateway controller uses the Standard Gateway API bundle. Standard web routes target Services; the chart manages the Gateway and GatewayClass. [Traefik release](../infrastructure/controllers/traefik/helmrelease.yaml) · [Gateway API bundle](../infrastructure/controllers/gateway-api/)
 
-- Traefik is deployed using the official Helm chart through Flux.
-- Traefik binds ports `80` and `443` using `hostPort`.
-- Gateway API (`GatewayClass`, `Gateway`, `HTTPRoute`) is the primary routing standard.
-- cert-manager obtains wildcard certificates through Let's Encrypt DNS-01 challenges using Azure DNS.
-- `external-dns` may be used later for DNS synchronization if required.
+cert-manager uses Let's Encrypt DNS-01 and Azure DNS to issue a certificate for each site apex and its wildcard. The certificate is written to the `wildcard-cluster-tls` Secret in the Traefik namespace and attached to the HTTPS listener. Shared routes take their site hostname from Flux rather than duplicating a route per cluster. [Certificate management](../infrastructure/controllers/cert-manager/README.md)
 
-Hostname separation is strict:
+The Home 1 DNS updater checks the residential WAN address on a schedule and updates the Azure DNS gaming record and its aliases. The game servers use their own host ports and network policies. Samba serves SMB on the Home 1 node. Plex uses host networking and also has an HTTPS route through Traefik. Home Assistant and UpSnap use host networking for their LAN integrations. [DNS updater](../apps/base/dns-updater/README.md) · [Game manifests](../apps/base/) · [Samba manifests](../infrastructure/overlays/k8s-talos-1/samba/)
 
-- Home 1: `<app>.talos-1.gwebs.ca`
-- Home 2: `<app>.talos-2.gwebs.ca`
+### Tailnet and LAN routing
 
-Shared routes use the local cluster's hostname through Flux `CLUSTER_DOMAIN` substitution. `CLUSTER_NAME` identifies the cluster in kubeconfig contexts, metrics, and notifications.
-
-Wildcard certificates:
-- `k8s-talos-1`: `*.talos-1.gwebs.ca`
-- `k8s-talos-2`: `*.talos-2.gwebs.ca`
-
-The certificates are stored in the Traefik namespace and attached to each cluster's `traefik-gateway` HTTPS listener.
+The Tailscale operator manages Kubernetes-specific Tailnet endpoints. The separate host-network Tailscale gateway on each node forwards traffic between the LANs. LAN clients route the other site's subnet to the local Talos node. The gateway advertises its local subnet, accepts the remote subnet routes, uses subnet SNAT, and persists its own machine state in a Kubernetes Secret. Omni supplies the host forwarding and static route configuration. The operator and the LAN gateway serve distinct traffic paths. [Tailscale routing and verification](../infrastructure/configs/tailscale/README.md)
