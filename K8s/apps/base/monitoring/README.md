@@ -33,3 +33,9 @@ Each cluster runs `monitoring/healthchecks-s2s-tailscale` every minute. Talos-1 
 A success from either cluster can clear the shared check while the other probe is still failing. Review the ping history for the source cluster and compare with the individual cluster heartbeats when diagnosing a failure.
 
 Store the full ping URL for `K8s-S2S-Tailscale` in `gjtaloskv` as `healthchecks-k8s-s2s-tailscale-ping-url`. Set the check to a simple schedule with a one-minute period and a three-minute grace time, and assign the Pushover integration.
+
+## Application liveness
+
+The **App liveness · rolling 5 minutes** graph on each Talos Applications dashboard shows the share of successful kubelet liveness probes, grouped by workload. Apps with no liveness probe or no running pods produce no new samples. The graph measures liveness from the kubelet's perspective and does not exercise the ingress route.
+
+The recording rule `workload:prober_probe_total:rate5m` keeps per-second probe rates by `cluster`, `namespace`, `workload`, and `result` for future alerts. The scrape itself is tracked by `up{job="kubelet-liveness"}`.

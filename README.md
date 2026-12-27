@@ -91,7 +91,7 @@ Start here for architecture and operational guides. Workloads with their own run
 
 * **Core & Architecture**:
   * [`K8s/Bootstrap.md`](K8s/Bootstrap.md) — **End-to-End Bootstrap Guide**: Complete walkthrough for provisioning Talos Linux via Omni, Azure Workload Identity OIDC federation, External Secrets Operator, and Flux CD.
-  * [`K8s/PLAN.md`](K8s/PLAN.md) — **Kubernetes Migration Plan**: Architectural specifications and phased migration roadmap from Docker Compose to Talos Linux.
+  * [Kubernetes architecture](K8s/docs/architecture.md) and [backlog](K8s/PLAN.md)
   * [`K8s/Omni/README.md`](K8s/Omni/README.md) — **Sidero Omni Operations**: Machine classes, declarative media presets, site routing patches, and Omni cluster templates.
   * [`K8s/clusters/README.md`](K8s/clusters/README.md) — **Multi-Cluster GitOps**: Flux CD architecture, independent cluster overlays, and secretless variable substitution.
 * **Platform Infrastructure Components (`K8s/infrastructure/`)**:

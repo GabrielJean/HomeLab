@@ -63,13 +63,11 @@ spec:
 
     providers:
       kubernetesCRD:
-        enabled: true
-        allowCrossNamespace: true
+        enabled: false
       kubernetesIngress:
         enabled: false
       kubernetesGateway:
         enabled: true
-        experimentalChannel: true
 
     gatewayClass:
       enabled: true
@@ -87,7 +85,6 @@ spec:
           protocol: HTTPS
           certificateRefs:
             - name: wildcard-cluster-tls
-            - name: traefik-default-cert
           namespacePolicy:
             from: All
 

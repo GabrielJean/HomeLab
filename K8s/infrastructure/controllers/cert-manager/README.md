@@ -181,7 +181,6 @@ gateway:
       protocol: HTTPS
       certificateRefs:
         - name: wildcard-cluster-tls
-        - name: traefik-default-cert
       namespacePolicy:
         from: All
 ```

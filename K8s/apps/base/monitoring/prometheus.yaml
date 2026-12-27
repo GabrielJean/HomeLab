@@ -127,11 +127,6 @@ spec:
       fullnameOverride: prometheus
       retention: 30d
       retentionSize: 8GB
-      extraConfigmapMounts:
-        - name: kubelet-ca
-          mountPath: /etc/kubelet-ca
-          configMap: kubelet-ca
-          readOnly: true
       persistentVolume:
         storageClass: local-path
         size: 12Gi
@@ -174,23 +169,66 @@ spec:
             regex: metrics
           - target_label: cluster
             replacement: "${CLUSTER_NAME}"
-      kubernetes-nodes:
+      # Scrape through the API server using Prometheus's existing service account.
+      kubernetes-nodes: &kubelet_scrape
+        scheme: https
+        metrics_path: /metrics
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
         tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
           insecure_skip_verify: false
-          ca_file: /etc/kubelet-ca/ca.crt
-          server_name: "${CLUSTER_DOMAIN}"
+        kubernetes_sd_configs:
+          - role: node
         relabel_configs:
           - target_label: cluster
             replacement: "${CLUSTER_NAME}"
           - source_labels: [__meta_kubernetes_node_name]
             target_label: node
+          - source_labels: [__address__]
+            target_label: instance
+          - source_labels: [node, __metrics_path__]
+            separator: ""
+            regex: ([^/]+)(/.*)
+            target_label: __metrics_path__
+            replacement: /api/v1/nodes/$1/proxy$2
+          - target_label: __address__
+            replacement: kubernetes.default.svc:443
       kubernetes-nodes-cadvisor:
-        tls_config:
-          insecure_skip_verify: false
-          ca_file: /etc/kubelet-ca/ca.crt
-          server_name: "${CLUSTER_DOMAIN}"
-        relabel_configs:
-          - target_label: cluster
-            replacement: "${CLUSTER_NAME}"
-          - source_labels: [__meta_kubernetes_node_name]
-            target_label: node
+        <<: *kubelet_scrape
+        metrics_path: /metrics/cadvisor
+      kubelet-liveness:
+        <<: *kubelet_scrape
+        metrics_path: /metrics/probes
+        metric_relabel_configs:
+          - source_labels: [__name__, probe_type]
+            action: keep
+            regex: prober_probe_total;Liveness
+    serverFiles:
+      recording_rules.yml:
+        groups:
+          - name: workload-liveness
+            rules:
+              - record: workload:prober_probe_total:rate5m
+                expr: |
+                  sum by (cluster, namespace, workload, result) (
+                    rate(prober_probe_total{job="kubelet-liveness"}[5m])
+                    * on (cluster, namespace, pod, pod_uid) group_left(workload)
+                      label_replace(
+                        group by (cluster, namespace, pod, uid, workload) (
+                          label_replace(
+                            kube_pod_info{created_by_kind="ReplicaSet"}
+                            * on (cluster, namespace, created_by_name) group_left(owner_name)
+                              label_replace(
+                                kube_replicaset_owner{owner_kind="Deployment",owner_is_controller="true"},
+                                "created_by_name", "$1", "replicaset", "(.+)"
+                              ),
+                            "workload", "$1", "owner_name", "(.+)"
+                          )
+                          or label_replace(
+                            kube_pod_info{created_by_kind=~"DaemonSet|StatefulSet"},
+                            "workload", "$1", "created_by_name", "(.+)"
+                          )
+                        ),
+                        "pod_uid", "$1", "uid", "(.+)"
+                      )
+                  )

@@ -1927,6 +1927,67 @@
           "format": "time_series"
         }
       ]
+    },
+    {
+      "id": 28,
+      "title": "App liveness \u00b7 rolling 5 minutes",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 74,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home2"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 1,
+          "custom": {
+            "fillOpacity": 0,
+            "gradientMode": "opacity",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "lineInterpolation": "stepAfter",
+            "spanNulls": false
+          },
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum without(result)(workload:prober_probe_total:rate5m{namespace!~\"${view:raw}\",namespace=~\"$namespace\",workload=~\"$workload\",result=\"successful\"}) or 0 * sum without(result)(workload:prober_probe_total:rate5m{namespace!~\"${view:raw}\",namespace=~\"$namespace\",workload=~\"$workload\"})) / (sum without(result)(workload:prober_probe_total:rate5m{namespace!~\"${view:raw}\",namespace=~\"$namespace\",workload=~\"$workload\"}) > 0)",
+          "legendFormat": "{{namespace}} / {{workload}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "interval": "1m"
+        }
+      ],
+      "description": "Percentage of kubelet liveness probes that passed over the preceding five minutes. Use the Workload filter to choose lines. Gaps indicate no results, for example when an app is scaled to zero."
     }
   ]
 }

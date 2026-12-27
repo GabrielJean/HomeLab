@@ -62,7 +62,6 @@ spec:
       pluginsDir: /headlamp/plugins
       extraArgs:
         - "-kubeconfig=/home/headlamp/.kube/config"
-        - "-oidc-use-token-broadcast=true"
       oidc:
         useTokenBroadcast: true
         secret:
@@ -71,13 +70,10 @@ spec:
           enabled: true
           name: headlamp-oidc
           hasScopes: true
-        callbackURL: "https://headlamp.${CLUSTER_DOMAIN:=talos-1}.gwebs.ca/oidc-callback"
 
     env:
       - name: KUBECONFIG
         value: "/home/headlamp/.kube/config"
-      - name: HEADLAMP_CONFIG_OIDC_USE_TOKEN_BROADCAST
-        value: "true"
       - name: OIDC_CLIENT_ID
         value: "e1d55ddd-3453-4a91-9842-aa7d7dc620a3"
       - name: OIDC_ISSUER_URL

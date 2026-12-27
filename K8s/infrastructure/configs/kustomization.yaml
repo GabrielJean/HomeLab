@@ -6,7 +6,6 @@ resources:
   - system-rbac
   - external-secrets
   - cert-manager
-  - traefik
   - tailscale
   - headlamp
   - notifications

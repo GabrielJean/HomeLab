@@ -213,10 +213,7 @@ By explicitly declaring `inClusterContextName: "${CLUSTER_NAME:=k8s-talos-1}"`:
 
 ### Cross-Cluster OIDC Token Broadcasting
 
-Headlamp includes native token broadcasting functionality configured via:
-- Container flag: `-oidc-use-token-broadcast=true`
-- Environment variable: `HEADLAMP_CONFIG_OIDC_USE_TOKEN_BROADCAST: "true"`
-- Helm config: `oidc.useTokenBroadcast: true`
+The Helm value `config.oidc.useTokenBroadcast` enables Headlamp's native token broadcasting. The chart renders the corresponding container flag.
 
 #### How Token Broadcasting Works Under the Hood:
 1. **Initial Login**: The administrator navigates to `https://headlamp.talos-1.gwebs.ca` and authenticates against Microsoft Entra ID. Headlamp stores the validated ID token and refresh token in an encrypted, HTTP-only session cookie.

@@ -17,11 +17,9 @@ selection. Hermes reads the Webapp settings from a read-only managed config
 on every start, including with an existing PVC. The model selection remains
 editable in Hermes after the initial seed.
 
-Flux deploys a single replica. The first boot initializes
+Flux currently keeps Hermes at zero replicas. When enabled, the first boot initializes
 `/opt/data/config.yaml`; subsequent boots keep edits, chats, model logins, and
-browser state on the `hermes-webapp-data` PVC. Restarts and
-rollouts do not reset that claim. The migration replaces the previous
-`hermes-data` claim; Flux prunes it and local-path reclaims its volume.
+browser state on the `hermes-webapp-data` PVC.
 
 The Entra app's redirect URI and account assignments are managed in Entra,
 outside Flux. Key Vault holds the client secret and Foundry key. ChatGPT

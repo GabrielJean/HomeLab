@@ -58,7 +58,7 @@ K8s/clusters/
 ├── k8s-talos-1/                   # Cluster 1 (Home 1 / pve-1 / talos-1)
 │   ├── kustomization.yaml         # Cluster entrypoint
 │   ├── infra-controllers.yaml     # Reconciles K8s/infrastructure/controllers
-│   ├── infra-configs.yaml         # Reconciles K8s/infrastructure/overlays/k8s-talos-1/flux (dependsOn: infra-controllers)
+│   ├── infra-configs.yaml         # Reconciles K8s/infrastructure/overlays/k8s-talos-1 (dependsOn: infra-controllers)
 │   ├── apps.yaml                  # Reconciles K8s/apps/k8s-talos-1/flux (dependsOn: infra-configs)
 │   └── flux-system/
 │       ├── gotk-components.yaml   # Generated Flux controller manifests
@@ -67,7 +67,7 @@ K8s/clusters/
 └── k8s-talos-2/                   # Cluster 2 (Home 2 / pve-2 / talos-2)
     ├── kustomization.yaml         # Cluster entrypoint
     ├── infra-controllers.yaml     # Reconciles K8s/infrastructure/controllers
-    ├── infra-configs.yaml         # Reconciles K8s/infrastructure/overlays/k8s-talos-2/flux (dependsOn: infra-controllers)
+    ├── infra-configs.yaml         # Reconciles K8s/infrastructure/overlays/k8s-talos-2 (dependsOn: infra-controllers)
     ├── apps.yaml                  # Reconciles K8s/apps/k8s-talos-2/flux (dependsOn: infra-configs)
     └── flux-system/
         ├── gotk-components.yaml   # Generated Flux controller manifests
@@ -86,7 +86,7 @@ To avoid race conditions and eliminate manual CRD pre-installation steps, infras
    - Flux uses server-side apply. This Kustomization waits for readiness before dependent stages proceed.
 2. **Stage 2 (`infra-configs`)**:
    - `dependsOn: [infra-controllers]` ensures all CRDs and controllers are fully ready.
-   - Deploys cluster resources that instantiate CRDs: `ClusterIssuer`, `ClusterSecretStore`, Traefik Gateway, wildcard certificates, and Headlamp.
+   - Deploys shared platform resources such as `ClusterIssuer`, `ClusterSecretStore`, Traefik's wildcard certificate, and Headlamp.
    - Includes cluster-specific overlays (e.g. Samba and VirtioFS PVs on `k8s-talos-1` only).
 3. **Stage 3 (`apps`)**:
    - `dependsOn: [infra-configs]` ensures storage classes, wildcard certificates, and secrets stores are live before workload pods start.

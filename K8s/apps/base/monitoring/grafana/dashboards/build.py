@@ -346,6 +346,22 @@ def applications(home):
     d.trend("Container state", "short", *[
         (state.title(), "sum(kube_pod_container_status_" + state + "{" + sel + "}" + scope + ")")
         for state in ("running", "waiting", "terminated")])
+    probe = "workload:prober_probe_total:rate5m"
+    workload = ns + ',workload=~"$workload"'
+    total = 'sum without(result)(' + probe + '{' + workload + '})'
+    passed = 'sum without(result)(' + probe + '{' + workload + ',result="successful"})'
+    panel = d.trend("App liveness · rolling 5 minutes", "percentunit",
+                    ("{{namespace}} / {{workload}}", f"({passed} or 0 * {total}) / ({total} > 0)"),
+                    width=24)
+    panel["description"] = ("Percentage of kubelet liveness probes that passed over the preceding "
+                            "five minutes. Use the Workload filter to choose lines. Gaps indicate "
+                            "no results, for example when an app is scaled to zero.")
+    field = panel["fieldConfig"]["defaults"]
+    del field["min"]
+    field["max"] = 1
+    field["custom"].update(fillOpacity=0, spanNulls=False, lineInterpolation="stepAfter")
+    panel["options"]["legend"]["calcs"] = ["lastNotNull", "min"]
+    panel["targets"][0]["interval"] = "1m"
     d.save("Applications")
 
 

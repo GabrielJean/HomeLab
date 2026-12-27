@@ -388,7 +388,7 @@ If authentication suddenly fails:
 
 * **Cluster Management & Bootstrapping**:
   * [`K8s/Bootstrap.md`](Bootstrap.md) — Main end-to-end bootstrap walkthrough.
-  * [`K8s/PLAN.md`](PLAN.md) — Architectural design and phased migration plan from Docker Compose.
+  * [`K8s/PLAN.md`](PLAN.md) — Remaining Kubernetes work and migration history.
   * [`K8s/Omni/README.md`](Omni/README.md) — Machine classes, media presets, site routing patches, and Omni cluster templates.
   * [`K8s/clusters/README.md`](clusters/README.md) — Independent Flux cluster overlays, dynamic substitutions, and root synchronization.
 * **Platform Infrastructure Guides (`infrastructure/`)**:
