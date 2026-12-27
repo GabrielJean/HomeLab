@@ -42,6 +42,21 @@ spec:
             - name: http
               containerPort: 32400
               protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /identity
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 90
+          # Plex can return 503 during database maintenance. Restart after about 10 minutes.
+          livenessProbe:
+            httpGet:
+              path: /identity
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 20
           volumeMounts:
             - name: config
               mountPath: /config

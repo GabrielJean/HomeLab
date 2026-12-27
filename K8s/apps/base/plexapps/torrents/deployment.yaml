@@ -67,6 +67,14 @@ spec:
             - name: transmission
               containerPort: 9091
               protocol: TCP
+          # Gluetun handles tunnel recovery. Check only its local control listener.
+          livenessProbe:
+            exec:
+              command: [nc, -z, -w, "2", 127.0.0.1, "8000"]
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 6
           volumeMounts:
             - name: wireguard-config
               mountPath: /gluetun/wireguard
@@ -89,6 +97,20 @@ spec:
               value: "950"
             - name: TZ
               value: America/Toronto
+          startupProbe:
+            httpGet:
+              path: /transmission/web/
+              port: 9091
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /transmission/web/
+              port: 9091
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 6
           volumeMounts:
             - name: transmission-config
               mountPath: /config
@@ -113,6 +135,20 @@ spec:
               value: America/Toronto
             - name: WEBUI_PORT
               value: "8087"
+          startupProbe:
+            httpGet:
+              path: /
+              port: 8087
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8087
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 6
           volumeMounts:
             - name: qbittorrent-config
               mountPath: /config

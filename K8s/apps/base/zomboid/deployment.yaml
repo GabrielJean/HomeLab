@@ -78,6 +78,19 @@ spec:
               hostPort: 27015
               protocol: TCP
               name: rcon
+          # Steam updates and world loading can delay the RCON listener.
+          startupProbe:
+            tcpSocket:
+              port: rcon
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 120
+          livenessProbe:
+            tcpSocket:
+              port: rcon
+            periodSeconds: 30
+            timeoutSeconds: 3
+            failureThreshold: 10
           resources:
             requests:
               cpu: 500m
