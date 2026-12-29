@@ -86,7 +86,7 @@ spec:
             uid: home2
             type: prometheus
             access: proxy
-            url: http://192.168.15.15:30090
+            url: http://100.81.166.7:30090
             jsonData: {timeInterval: 60s}
 ---
 apiVersion: gateway.networking.k8s.io/v1
