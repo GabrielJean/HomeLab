@@ -8,7 +8,7 @@
 
 ## Observability and notification paths
 
-Each site runs its own Prometheus with a 60-second default scrape interval, a 12 GiB Local Path claim, and retention bounded by 30 days and 8 GB. Local collection can continue when the cross-site link is unavailable. Grafana runs on Home 1 and queries the Home 1 service locally and the Home 2 service through a private Tailscale proxy. Home 2 keeps collecting locally during a link outage, and its history becomes queryable again when connectivity returns. Keep the private Prometheus endpoint restricted to trusted Tailnet users and services. [Prometheus Helm values](../apps/base/monitoring/prometheus.yaml) · [Grafana datasources](../apps/base/monitoring/grafana/grafana.yaml)
+Each site runs its own Prometheus with a 60-second default scrape interval, a 12 GiB Local Path claim, and retention bounded by 30 days and 8 GB. Grafana runs on Home 1 and queries the Home 1 service locally. It queries Home 2 at `http://192.168.15.15:30090` over the Tailscale site-to-site route. The Home 2 NodePort serves the unauthenticated Prometheus API to clients that can reach it. Home 2 keeps collecting locally during a link outage, and its history becomes queryable again when connectivity returns. [Prometheus Helm values](../apps/base/monitoring/prometheus.yaml) · [Grafana datasources](../apps/base/monitoring/grafana/grafana.yaml) · [Home 2 NodePort](../apps/base/monitoring/k8s-talos-2/prometheus-lan.yaml)
 
 | Signal | Source and path |
 |---|---|
