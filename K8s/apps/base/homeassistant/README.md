@@ -25,6 +25,5 @@ If retaining changes made since cutover, copy the stopped workload's complete
 directory. Move the coordinator back to `usb0` on VM 101 and confirm that the
 Docker VM exposes it as `/dev/ttyUSB-zigbee`.
 
-Restore the Home Assistant app declaration in the [PVE-2 Docker playbook](../../../../Ansible/playbooks/pve-2-docker-apps.yml)
-before starting the Compose stack. Restore its PVE-2 change detection entry
-if future deploys should run through the [Docker workflow](../../../../.github/workflows/docker-deploy-ansible.yml).
+Restore the Home Assistant Compose project from the rollback copy on Docker-2
+and run `docker compose up -d` from its project directory.

@@ -34,25 +34,24 @@ For Omni changes, run `omnictl cluster template validate -f K8s/Omni/clusters/<c
 
 ## Ansible
 
-- Run from `Ansible/` so `ansible.cfg` resolves the local roles. `pve-ubuntu-base.yml` provisions Ubuntu VMs in `linux_vms`. `tailscale-routers.yml` manages forwarding and advertised routes on `tailscale_routers`. `pve-1-docker-apps.yml` and `pve-2-docker-apps.yml` map Compose apps to hosts. Preserve the common reachability check and skip behavior where used.
-- Reuse `roles/docker_apps/tasks/` for Docker installation, deployment, and cleanup. Match each deployed app to its case-sensitive `Docker/<app>/` directory and check the site playbook's app map and the [Docker workflow's change detection](.github/workflows/docker-deploy-ansible.yml) together. A name in the CI map alone does not establish that a Compose stack is deployable.
-- `target_apps_csv` limits deployment to listed apps. Cleanup still uses the full host declaration and runs by default on mapped hosts. Removing a declaration can bring down a stack and delete its remote app directory. Review cleanup scope before running. Use `cleanup_orphans_enabled=false` when a targeted run should skip cleanup.
-- During a Compose-to-Kubernetes migration, review both deployment paths and preserve a rollback copy of the data. Home Assistant on `k8s-talos-2` is an example where the USB device and the application data both need to move during a cutover. [Home Assistant operations](K8s/apps/base/homeassistant/README.md)
-- Keep `inventories/home/inventory.ini`, `vars/secrets.yml`, and `vars/ts.yml` in Ansible Vault. For authorized live runs, use a temporary decrypted inventory outside the repo, specify `--limit` for the intended host, and keep vault passwords and decrypted values out of output. Check play results for failures and unreachable hosts.
+- Run from `Ansible/` to use the default plaintext inventory and local roles. Keep credentials out of `inventories/home/inventory.ini`. Keep `vars/secrets.yml` and `vars/ts.yml` in Ansible Vault.
+- `playbooks/adguardhome.yml` deploys the Compose file from `Docker/adguardhome/` to the `adguard_dns` group. Preserve the existing project directory and persistent mounts. The [AdGuard workflow](.github/workflows/docker-deploy-ansible.yml) runs on matching pushes to `main` or on manual dispatch.
+- `playbooks/pve-ubuntu-base.yml` and `playbooks/tailscale-routers.yml` are backup procedures for `linux_vms` and `tailscale_routers`. Use `--limit` for authorized live runs against a specific host. Keep vault passwords and decrypted values out of output and check the play recap for failures and unreachable hosts.
 
 ### Local Ansible validation
 
-From `Ansible/`, validate the Docker playbooks using an inline inventory. The Ubuntu base and Tailscale router playbooks also need an authorized `--vault-password-file` for their encrypted vars files. Syntax validation does not connect to managed hosts.
+From `Ansible/`, syntax-check the playbooks without connecting to managed hosts:
 
 ```bash
-ansible-playbook -i localhost, --syntax-check playbooks/pve-1-docker-apps.yml
-ansible-playbook -i localhost, --syntax-check playbooks/pve-2-docker-apps.yml
+ansible-playbook --syntax-check playbooks/adguardhome.yml
+ansible-playbook --syntax-check --ask-vault-pass playbooks/pve-ubuntu-base.yml
+ansible-playbook --syntax-check --ask-vault-pass playbooks/tailscale-routers.yml
 ```
 
-For Compose changes, run `docker compose -f Docker/<app>/docker-compose.yml config --quiet` from the repo root with the app's required local configuration.
+For Compose changes, run `docker compose -f Docker/adguardhome/docker-compose.yml config --quiet` from the repo root.
 
 ## Publishing
 
 Keep credentials, personal identities, kubeconfigs, vault passwords, and decrypted files out of Git and logs. Review the diff and use the [privacy hooks](scripts/setup-git-hooks.sh) before publishing. They check for email addresses and complement review of other sensitive values.
 
-Treat pushes to deployment branches as live changes. Flux tracks `main`, the [Omni workflow](.github/workflows/omni-gitops.yml) can sync on pushes to `main` or `k8s-migration`, and matching pushes to `main` can trigger [Docker](.github/workflows/docker-deploy-ansible.yml) or [Ubuntu base](.github/workflows/pve-ubuntu-base.yml) playbooks. Check the workflow path filters before publishing.
+Treat pushes to deployment branches as live changes. Flux tracks `main`, the [Omni workflow](.github/workflows/omni-gitops.yml) can sync on pushes to `main` or `k8s-migration`, and matching pushes to `main` can trigger the [AdGuard Home playbook](.github/workflows/docker-deploy-ansible.yml). Check the workflow path filters before publishing.

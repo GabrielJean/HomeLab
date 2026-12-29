@@ -1,0 +1,42 @@
+---
+- name: Deploy AdGuard Home
+  hosts: adguard_dns
+  become: true
+  gather_facts: false
+  ignore_unreachable: true
+
+  vars:
+    adguard_directory: /home/gabriel/adguardhome
+
+  pre_tasks:
+    - name: Check host reachability
+      ansible.builtin.import_role:
+        name: common
+        tasks_from: check_reachability
+
+  tasks:
+    - name: Ensure Docker is installed
+      ansible.builtin.import_role:
+        name: docker_apps
+        tasks_from: install_docker
+
+    - name: Create AdGuard Home project directory
+      ansible.builtin.file:
+        path: "{{ adguard_directory }}"
+        state: directory
+        owner: "1000"
+        group: "1000"
+        mode: '0755'
+
+    - name: Copy AdGuard Home Compose file
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../Docker/adguardhome/docker-compose.yml"
+        dest: "{{ adguard_directory }}/docker-compose.yml"
+        owner: "1000"
+        group: "1000"
+        mode: '0644'
+
+    - name: Start AdGuard Home
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: "{{ adguard_directory }}"
