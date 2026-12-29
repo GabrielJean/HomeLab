@@ -1,0 +1,108 @@
+#cloud-config
+ssh_pwauth: false
+disable_root: true
+
+package_update: true
+packages:
+  - qemu-guest-agent
+  - prometheus-node-exporter
+  - unattended-upgrades
+  - curl
+  - git
+  - zsh
+
+write_files:
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: '0644'
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Download-Upgradeable-Packages "1";
+      APT::Periodic::Unattended-Upgrade "1";
+  - path: /etc/sudoers.d/90-homelab-sudo
+    permissions: '0440'
+    content: |
+      %sudo ALL=(ALL) NOPASSWD: ALL
+
+runcmd:
+  - - /bin/bash
+    - -euo
+    - pipefail
+    - -c
+    - |
+      groupadd -f docker
+      setup_user() {
+        local username=$1 public_key=$2
+        if ! id "$username" >/dev/null 2>&1; then
+          useradd --create-home --user-group --shell /bin/bash "$username"
+        fi
+        usermod -aG sudo,docker "$username"
+        passwd -l "$username"
+        runuser -u "$username" -- /bin/bash -euo pipefail -c '
+          umask 077
+          mkdir -p "$HOME/.ssh"
+          chmod 0700 "$HOME/.ssh"
+          touch "$HOME/.ssh/authorized_keys"
+          chmod 0600 "$HOME/.ssh/authorized_keys"
+          while read -r type blob comment; do
+            [[ "$type $blob" != "$1" ]] || exit 0
+          done < "$HOME/.ssh/authorized_keys"
+          printf "%s\n" "$1" >> "$HOME/.ssh/authorized_keys"
+        ' bash "$public_key"
+      }
+
+      setup_user gabriel 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDpRej6BHMw/6qH5zmyzE4mI6skbjSowAeqUPBpOP8sR'
+      setup_user ci 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJsHP1ihWUwQOSIrUackHvv5PR9DI3VWHM2cF0Gh6wMA'
+      chmod 0755 /home/ci
+      systemctl enable --now unattended-upgrades.service
+      journalctl --vacuum-time=14d
+
+      # Use the interface and source address selected by the guest's IPv4 default route.
+      default_route=$(ip -4 route get 1.1.1.1 2>/dev/null || true)
+      read -r interface address < <(awk '
+        {
+          for (i = 1; i < NF; i++) {
+            if ($i == "dev") dev = $(i + 1)
+            if ($i == "src") src = $(i + 1)
+          }
+        }
+        END { print dev, src }
+      ' <<< "$default_route")
+      case "$address" in
+        192.168.10.*) subnet=192.168.15.0/24; gateway=192.168.10.15 ;;
+        192.168.15.*) subnet=192.168.10.0/24; gateway=192.168.15.15 ;;
+        *) gateway= ;;
+      esac
+      if [[ -n "$gateway" ]]; then
+        install -m 0600 /dev/null /etc/netplan/99-tailscale-routes.yaml
+        cat > /etc/netplan/99-tailscale-routes.yaml <<NETPLAN
+      network:
+        version: 2
+        ethernets:
+          "${interface}":
+            routes:
+              - to: ${subnet}
+                via: ${gateway}
+      NETPLAN
+        ip -4 route replace "$subnet" via "$gateway" dev "$interface"
+      fi
+
+      runuser -u gabriel -- /bin/bash -euo pipefail <<'USER_SETUP'
+      cd "$HOME"
+      if [[ ! -d .zprezto ]]; then
+        git clone --recursive https://github.com/sorin-ionescu/prezto.git .zprezto
+      fi
+      for runcom in .zprezto/runcoms/*; do
+        [[ -f "$runcom" && "${runcom##*/}" != README.md ]] || continue
+        target=.${runcom##*/}
+        [[ -e "$target" || -L "$target" ]] || ln -s "$runcom" "$target"
+      done
+      touch .zshrc
+      for setting in 'autoload -U +X bashcompinit && bashcompinit' 'export PATH="$PATH:$HOME/.local/bin"'; do
+        grep -Fqx -- "$setting" .zshrc || printf '%s\n' "$setting" >> .zshrc
+      done
+
+      if [[ ! -x "$HOME/.local/bin/copilot" ]]; then
+        curl -fsSL https://gh.io/copilot-install | PREFIX="$HOME/.local" bash
+      fi
+      USER_SETUP
+      chsh -s /bin/zsh gabriel

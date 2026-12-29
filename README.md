@@ -78,6 +78,7 @@ Metrics  ---> monitoring stack -------> dashboards
 | [`AGENTS.md`](AGENTS.md) | Working instructions and local validation commands for Kubernetes and Ansible. |
 | `K8s/` | Declarative GitOps infrastructure for Talos Linux Kubernetes clusters with Flux CD, Gateway API, Headlamp, and External Secrets Operator (Azure Workload Identity). See [`K8s/Bootstrap.md`](K8s/Bootstrap.md) for the end-to-end setup guide. |
 | `Ansible/` | AdGuard Home deployment and backup playbooks for Ubuntu and Tailscale routers. |
+| `Proxmox/` | Cloud-Init configuration for Ubuntu VM templates. |
 | `Docker/` | AdGuard Home Compose definition. |
 | `.github/workflows/` | Kubernetes validation, Omni synchronization, AdGuard Home deployment, and manual Ubuntu baseline provisioning. |
 | `Archives/` | Historical infrastructure experiments and retired configuration retained for reference. |
@@ -114,6 +115,18 @@ Start here for architecture and operational guides. Workloads with their own run
 Each cluster reconciles its own Flux entrypoint. Shared controllers install first, followed by platform configuration and the workloads selected by the cluster's app overlay. Talos and Kubernetes lifecycle changes use Omni templates and media presets. See the [Flux operations guide](K8s/clusters/README.md) and [Omni workflow](.github/workflows/omni-gitops.yml).
 
 The [AdGuard Home playbook](Ansible/playbooks/adguardhome.yml) uses the plaintext inventory to deploy [the Compose project](Docker/adguardhome/docker-compose.yml) to both DNS VMs. From `Ansible/`, run `ansible-playbook playbooks/adguardhome.yml`. Add `--limit DNS-1` to deploy to just that host.
+
+### Ubuntu template provisioning
+
+Attach the [Ubuntu baseline snippet](Proxmox/cloud-init/ubuntu-base.yml) as Cloud-Init **vendor data** so Proxmox can still generate the hostname from the VM name and apply the GUI's IP, gateway, DNS, and SSH key settings. The snippet also sets up `gabriel` and `ci` with the public keys from the Ansible baseline and locks their passwords. The GUI's SSH key applies to the user selected there.
+
+On each Proxmox host, open **Datacenter → Storage**, edit `local`, and add **Snippets** to its existing content types. With the default `local` path, copy the snippet to `/var/lib/vz/snippets/ubuntu-base.yml`. Then run the following on the Proxmox host with `VMID` set to a fresh clone's ID:
+
+```bash
+qm set "$VMID" --cicustom 'vendor=local:snippets/ubuntu-base.yml'
+```
+
+For each clone, set its name and unique static IP in Proxmox, then boot it. Use the local DNS resolver for first boot (`192.168.10.5` at Home 1 or `192.168.15.5` at Home 2). In the guest, run `cloud-init status --wait` and verify the hostname, address, and SSH access for both users. After testing a fresh clone, attach the same snippet to the template. If the VM can boot on either Proxmox host, keep the snippet available on both.
 
 ## Continuous Delivery
 
