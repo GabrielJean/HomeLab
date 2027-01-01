@@ -182,7 +182,7 @@ Headlamp loads all managed clusters from a secret volume mounted at `/home/headl
              idp-issuer-url: "https://login.microsoftonline.com/10b7061b-f2d0-4778-8cae-2666faf4af25/v2.0"
              client-id: "e1d55ddd-3453-4a91-9842-aa7d7dc620a3"
              client-secret: "{{ .OIDC_CLIENT_SECRET }}"
-             scope: "openid,profile,email,offline_access"
+             scope: "profile,email,offline_access"
    ```
 3. **Prevention of `AADSTS7000218`**: Microsoft Entra ID Web applications are confidential clients. When Headlamp attempts background token refresh or authorization code redemption for kubeconfig contexts, it requires `client-secret` within `users[].user.auth-provider.config`. Templating the secret via ESO provides the required credentials without committing any secrets to Git.
 4. **Dynamic Context Resolution**: Flux CD substitutes `${CLUSTER_NAME}` at deployment time (`k8s-talos-1` on cluster 1, `k8s-talos-2` on cluster 2). This ensures that each Headlamp pod defaults to its local cluster while retaining the remote cluster in its context registry.
@@ -216,15 +216,12 @@ By explicitly declaring `inClusterContextName: "${CLUSTER_NAME:=k8s-talos-1}"`:
 The Helm value `config.oidc.useTokenBroadcast` enables Headlamp's native token broadcasting. The chart renders the corresponding container flag.
 
 #### How Token Broadcasting Works Under the Hood:
-1. **Initial Login**: The administrator navigates to `https://headlamp.talos-1.gwebs.ca` and authenticates against Microsoft Entra ID. Headlamp stores the validated ID token and refresh token in an encrypted, HTTP-only session cookie.
-2. **Context Evaluation**: When the user switches from `k8s-talos-1` to `k8s-talos-2` in the cluster switcher, Headlamp's token broadcaster inspects the target cluster configuration in `/home/headlamp/.kube/config`.
-3. **Issuer & Audience Validation**: Token broadcasting strictly verifies that the destination cluster's `idp-issuer-url` and `client-id` match the session issuer and client ID.
-4. **Cookie Replication**: Because both clusters share:
-   - Identical Entra ID Tenant ID (`10b7061b-f2d0-4778-8cae-2666faf4af25`),
-   - Identical Client Application ID (`e1d55ddd-3453-4a91-9842-aa7d7dc620a3`), and
-   - Identical Talos `KubeAuthenticationConfig` (Structured Authentication),
-   Headlamp broadcasts the Bearer JWT directly to `192.168.15.15:6443`.
-5. **Zero Friction UX**: The administrator gains immediate administrative access to `k8s-talos-2` without logging in a second time or completing an extra MFA challenge.
+1. Headlamp redirects to Entra automatically when authentication is needed. An existing Microsoft browser session may satisfy the request without a prompt. Entra can still require MFA.
+2. Headlamp adds `openid` to the comma-separated scopes in both the server configuration and the mounted kubeconfig. It requests `offline_access` for token renewal.
+3. At login, Headlamp sets an HTTP-only cookie for each context with a matching issuer and client ID. The cookies last up to 30 days (`config.sessionTTL: 2592000`). The refresh token stays in pod memory, so a pod replacement can require a fresh sign-in.
+4. Use one Headlamp hostname and switch clusters inside it. The two hostnames have independent cookies. Each cluster enforces its own RBAC.
+
+[Headlamp 0.47.0 broadcasts the initial token only](https://github.com/kubernetes-sigs/headlamp/blob/v0.47.0/docs/installation/in-cluster/oidc.md#multi-cluster-broadcast-the-oidc-token-across-sibling-clusters). After one context refreshes, switching to the other can trigger another Entra redirect. The 30-day setting does not extend the lifetime of a Microsoft ID token.
 
 ---
 
@@ -309,7 +306,8 @@ kubectl --context admin@k8s-talos-2 -n headlamp exec deploy/headlamp -- nc -zv 1
 2. Sign in using your Microsoft Entra ID administrator credentials.
 3. Verify that the current context displays `k8s-talos-1`.
 4. In the top-left cluster dropdown, click `k8s-talos-2`.
-5. Confirm that workloads, nodes, and the Flux tab for `k8s-talos-2` load instantly without any re-login prompts.
+5. Confirm that workloads, nodes, and the Flux tab for `k8s-talos-2` load after the initial login.
+6. Close and reopen the same hostname in the same browser profile. Check the original context again after its first ID token expires, then switch contexts. If prompted, distinguish a Headlamp login screen from an Entra credential or MFA challenge. Check pod restarts and Entra sign-in events at that time without recording tokens or cookies.
 
 ---
 

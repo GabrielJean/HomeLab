@@ -57,12 +57,14 @@ spec:
 
     # Configuration for multi-cluster, plugins, and Microsoft Entra ID OIDC SSO
     config:
+      sessionTTL: 2592000  # 30 days in seconds. Entra still controls token renewal.
       inCluster: true
       inClusterContextName: "${CLUSTER_NAME:=k8s-talos-1}"
       pluginsDir: /headlamp/plugins
       extraArgs:
         - "-kubeconfig=/home/headlamp/.kube/config"
       oidc:
+        autoLogin: true
         useTokenBroadcast: true
         secret:
           create: false
@@ -78,8 +80,9 @@ spec:
         value: "e1d55ddd-3453-4a91-9842-aa7d7dc620a3"
       - name: OIDC_ISSUER_URL
         value: "https://login.microsoftonline.com/10b7061b-f2d0-4778-8cae-2666faf4af25/v2.0"
+      # Headlamp adds openid and splits additional scopes on commas.
       - name: OIDC_SCOPES
-        value: "openid profile email offline_access"
+        value: "profile,email,offline_access"
       - name: OIDC_CALLBACK_URL
         value: "https://headlamp.${CLUSTER_DOMAIN:=talos-1}.gwebs.ca/oidc-callback"
 
