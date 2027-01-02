@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: stockbot
-          image: ghcr.io/gabrieljean/stockbot:v0.2.4
+          image: ghcr.io/gabrieljean/stockbot:v0.4.0
           env:
             - name: DATABASE_PATH
               value: "/data/db.sqlite3"
